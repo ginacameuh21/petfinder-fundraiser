@@ -33,6 +33,9 @@ models/*.pth
 models/*.pkl
 !models/.gitkeep
 
+# --- Feature cache (regenerate via extract_features.py) ---
+data/processed/features/
+
 # --- Raw datasets (terlalu besar) ---
 data/raw/*
 !data/raw/.gitkeep

@@ -416,6 +416,8 @@ POST /api/pets (multipart)
 - **Derived "critical" label:** via rule-based keyword heuristic dari `Description` (lihat §4.3).
   Ini **heuristic, bukan model** — tidak ada training, tidak ada macro-F1.
 - Satu MobileNetV3 → **satu training (shared backbone), satu loading**; tidak ada model vision kedua.
+- **Backbone vision:** MobileNetV3-**small** (pretrained ImageNet), feature dim **576** (bukan 1024 — itu `large`).
+  Head-only training: backbone *frozen*, fitur di-*cache*, head linear `576→1` per head.
 
 **Catatan integrasi:**
 - Model di-*load* **sekali** saat startup FastAPI (`lifespan`) dan disimpan sebagai singleton

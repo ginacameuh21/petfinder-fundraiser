@@ -378,7 +378,7 @@ POST /api/pets (multipart)
 [ScoringService.score(pet_id)]
         │
         ├──► [VisionModel.predict(photo_path)]   # MobileNetV3 (multi-head) → p_condition, visual_appeal
-        │                                          #   head-1: classifier 3 kelas [healthy, injured, critical]
+        │                                          #   head-1: classifier binary [healthy, at_risk]
         │                                          #   head-2: regressor → visual_appeal
         │
         ├──► [TextModel.predict(story)]          # TF-IDF + LogReg → p_urgent, p_positive
@@ -486,42 +486,70 @@ PetFinder.my). Jadi Pawpularity **tersedia**; fallback sintetis juga sah.
 
 ### 4.4 Validation Strategy (untuk Notebook & Writeup)
 
-**Vision:**
-- Split: **70% train / 15% val / 15% test** (stratified per kelas).
-- Metrik: **macro-F1** (classifier 3 kelas — tahan terhadap *class imbalance*), **RMSE** (regressor `visual_appeal`).
-- Baseline: **majority class** (classifier), **predict-mean** (regressor).
-- Cross-val: **3-fold stratified** (bila ukuran dataset memadai).
+**Vision — head-1 classifier BINARY `[healthy, at_risk]`:**
+- Dataset: Adoption subset (~3.497: 3.000 healthy + 497 at_risk)
+- Split: **70% train / 15% val / 15% test** (stratified by `condition_binary`)
+  → ~2.448 train / ~524 val / ~525 test
+- Metrik: **macro-F1 binary** = (F1_healthy + F1_at_risk) / 2
+- Baseline: majority class "healthy" → accuracy ~86%, macro-F1 ~0.46
+- Class imbalance: ~6:1 (healthy:at_risk) → **`class_weight='balanced'`** di loss
+- Cross-val: 3-fold stratified (jika waktu cukup; untuk report variance)
 
-**Text:**
-- Split: **80% train / 20% test** (stratified).
-- Metrik: **macro-F1** + per-class *precision/recall*.
-- Baseline: **majority class**.
+**Vision — head-2 regressor `visual_appeal` (0..1):**
+- Dataset: Pawpularity subset (~2.000, 400/bin stratified)
+- Split: **70% train / 15% val / 15% test** (stratified by `pawpularity_bin`)
+- Metrik: **RMSE**, **MAE**
+- Baseline: predict mean (~0.50 pada subset) → RMSE ≈ std subset (~0.28)
+- Catatan distribusi: stratified 400/bin mengubah mean subset (50) dari
+  original (38) → model belajar prediksi rentang penuh, bukan bias ke low
+
+**Text — urgency classifier 3-class `[low, medium, high]`:**
+- Dataset: text_samples (~2.001, 667/kelas balanced)
+- Split: **80% train / 20% test** (stratified by `urgency_label`)
+  → ~1.600 train / ~401 test
+- Metrik: **macro-F1** + per-class precision/recall
+- Baseline: majority class → accuracy 33%, macro-F1 ~0.33
+- Class balance: perfect (667/667/667) → tidak perlu class_weight
+
+**Text — tone classifier BINARY `[positive, negative]`:**
+- Dataset: text_samples same (~2.001)
+- Distribusi: positive 1.741 (87%), negative 260 (13%) — IMBALANCED
+- Metrik: **macro-F1** atau F1 untuk minority class (`negative`)
+- Handling: **`class_weight='balanced'`** di Logistic Regression
+- Catatan: imbalance ini adalah REALITAS (deskripsi hewan mostly positive)
+  — rebalancing via oversample dapat distort distribusi → tidak dilakukan
 
 **Error analysis:**
-- Vision: *confusion matrix* + 5 contoh salah klasifikasi.
-- Text: daftar kalimat salah prediksi + hipotesis penyebab.
+- Vision head-1: 2×2 confusion matrix + 5 contoh misclassified `at_risk`
+- Vision head-2: scatter plot pred vs actual + 5 kasus error tinggi
+- Text urgency: 3×3 confusion matrix + 5 misclassified samples
+- Text tone: 2×2 confusion matrix + 5 false positives/negatives
 
-**Skala dataset & arti "proof-of-pipeline":**
+**Sample size & honesty framing:**
+- Dataset yang dipakai adalah **subset** (3.497 + 2.000 + 2.001), bukan full
+  (14.993 + 9.912)
+- Report metrics as "on subset" — bukan klaim general performance
+- Di writeup, sebutkan eksplisit: *"metrics are on training subset;
+  production performance on full dataset not measured"*
+- Rekomendasi: full dataset training untuk production
 
-*Vision:*
-- Pawpularity (N ≈ 9.912) → split 70/15/15 + 3-fold stratified **aman**.
-- Fallback sintetis (N = 50–100) → gunakan **train/test 80/20 tanpa val split**.
-  Metrik dilaporkan sebagai *proof-of-pipeline*, **bukan** performa sesungguhnya.
-
-*Text:*
-- Dataset sintetis (N ≈ 90, 30/kelas) → split 80/20 menghasilkan test ~18 kalimat
-  (6/kelas). Metrik dilaporkan dengan **caution** + *per-class breakdown* agar noise terlihat.
-- Augmentasi teks (parafrase/variasi frasa) dianjurkan bila waktu tersedia
-  untuk memperbesar dataset sebelum split.
+**Derived "critical" label:**
+- TIDAK ditraining — rule-based keyword heuristic
+- Bukan ground truth medis → documented as limitation
+- Tidak ada macro-F1 untuk derived label (tidak ada model)
+- Urgency label "Critical" di runtime adalah hasil threshold skor + heuristic,
+  bukan output classifier
 
 **Arti "proof-of-pipeline":**
 - ✅ "Pipeline end-to-end berjalan: input → inference → skor → output"
-- ⚠️ "Metrik pada dataset sintetis (N=50) — bukan estimasi performa real;
-  demonstrasi bahwa kode training & inference berfungsi"
-- ❌ Bukan klaim "model achieving X F1" tanpa konteks ukuran dataset
+- ⚠️ "Metrics on subset (N=X) — bukan estimasi performa full dataset"
+- ❌ Bukan klaim "model achieving X F1" tanpa konteks ukuran subset
 
-Di writeup: sebutkan eksplisit *"synthetic dataset, N=X, metrics are pipeline validation
-only, not real-world performance"*.
+Referensi ini dipakai di:
+- T-701 (test_scoring) — unit test untuk compute_scores
+- T-703 (test_api_mvp) — integration test
+- Notebook Tahap 8 — semua cell evaluasi
+- Writeup Tahap 7 — section "Data Science & Modeling"
 
 > Baseline "sensible" **wajib dilaporkan berdampingan** dengan skor model (permintaan rubrik), dan
 > semua angka ini menjadi bahan langsung notebook + writeup.

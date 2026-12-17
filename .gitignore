@@ -20,6 +20,12 @@ data/pawfund.db-shm
 # --- Uploads & runtime data ---
 data/uploads/*
 !data/uploads/.gitkeep
+# 5 dummy seed images (dibuat oleh data/gen_dummy_images.py) — ikut di-commit
+!data/uploads/milo.jpg
+!data/uploads/bella.jpg
+!data/uploads/rocky.jpg
+!data/uploads/coco.jpg
+!data/uploads/shadow.jpg
 data/tmp/
 
 # --- ML artifacts (regenerate via training) ---

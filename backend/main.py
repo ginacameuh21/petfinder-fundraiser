@@ -1,23 +1,26 @@
 """Entry point FastAPI PawFund.
 
-F0 (tugas ini): app, CORS, error handler global, dan endpoint /api/health.
-Model ML belum dimuat (models_loaded=false) — akan ditambahkan di T-302.
-Router fitur (pets/donors/donations/...) akan didaftarkan di F3.
+F0: app, CORS, error handler global, dan endpoint /api/health.
+F3-1: model ML dimuat di lifespan (singleton) + static mount /static/uploads.
+Router fitur (pets/donors/donations/...) didaftarkan di F3-2+.
 """
 
 import logging
 from contextlib import asynccontextmanager
+from pathlib import Path
 
 from fastapi import FastAPI, Request
 from fastapi.encoders import jsonable_encoder
 from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
+from fastapi.staticfiles import StaticFiles
 from sqlalchemy import text
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
 from backend.config import settings
 from backend.db.session import SessionLocal
+from backend.services.scoring import ScoringService
 
 logging.basicConfig(level=settings.LOG_LEVEL)
 logger = logging.getLogger("pawfund")
@@ -30,7 +33,22 @@ async def lifespan(app: FastAPI):
         settings.ENABLE_SIMULATION,
         settings.ESCROW_MODE,
     )
-    # TODO(T-302): muat model ML (vision + text) di sini, lalu set app.state.models_loaded = True.
+
+    # Muat model ML (vision + text) sekali → singleton di app.state.
+    # Bila artefak hilang, app tetap start (routes akan return MODEL_UNAVAILABLE).
+    try:
+        app.state.scoring_service = ScoringService.load(Path(settings.MODEL_DIR))
+        app.state.models_loaded = True
+        logger.info("ScoringService ready")
+    except FileNotFoundError as e:
+        logger.warning("Models not loaded: %s", e)
+        app.state.scoring_service = None
+        app.state.models_loaded = False
+    except Exception as e:  # noqa: BLE001 — jangan crash startup demi availability
+        logger.error("Model load failed unexpectedly: %s", e)
+        app.state.scoring_service = None
+        app.state.models_loaded = False
+
     yield
     logger.info("PawFund API shutting down")
 
@@ -44,6 +62,12 @@ app.add_middleware(
     allow_methods=["*"],
     allow_headers=["*"],
 )
+
+
+# --- Static files: foto hewan (harus di-mount di module level, sebelum app start) ---
+_upload_dir = Path(settings.UPLOAD_DIR)
+_upload_dir.mkdir(parents=True, exist_ok=True)
+app.mount("/static/uploads", StaticFiles(directory=str(_upload_dir)), name="uploads")
 
 
 # --- Global exception handlers → format error seragam (architecture §3.2) ---
@@ -91,8 +115,8 @@ async def unhandled_exception_handler(request: Request, exc: Exception):
 
 
 @app.get("/api/health", tags=["health"])
-def health() -> dict:
-    """Health check (E-01). Cek koneksi DB nyata; models_loaded tetap False sampai T-302."""
+def health(request: Request) -> dict:
+    """Health check (E-01). Cek koneksi DB nyata + status model (dari app.state)."""
     try:
         db = SessionLocal()
         try:
@@ -103,4 +127,6 @@ def health() -> dict:
     except Exception:
         logger.exception("Health check: koneksi DB gagal")
         db_status = "down"
-    return {"status": "ok", "db": db_status, "models_loaded": False}
+
+    models_loaded = getattr(request.app.state, "models_loaded", False)
+    return {"status": "ok", "db": db_status, "models_loaded": models_loaded}

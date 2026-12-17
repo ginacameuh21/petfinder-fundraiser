@@ -1,0 +1,89 @@
+{
+  "seed": 42,
+  "adoption": {
+    "train": 2447,
+    "val": 525,
+    "test": 525,
+    "condition_binary_dist": {
+      "train": {
+        "at_risk": 348,
+        "healthy": 2099
+      },
+      "val": {
+        "at_risk": 74,
+        "healthy": 451
+      },
+      "test": {
+        "at_risk": 75,
+        "healthy": 450
+      }
+    },
+    "overlap": {
+      "train\u2229val": 0,
+      "train\u2229test": 0,
+      "val\u2229test": 0
+    }
+  },
+  "pawpularity": {
+    "train": 1400,
+    "val": 300,
+    "test": 300,
+    "bin_dist": {
+      "train": {
+        "20-40": 280,
+        "40-60": 280,
+        "60-80": 280,
+        "80-100": 280,
+        "<20": 280
+      },
+      "val": {
+        "20-40": 60,
+        "40-60": 60,
+        "60-80": 60,
+        "80-100": 60,
+        "<20": 60
+      },
+      "test": {
+        "20-40": 60,
+        "40-60": 60,
+        "60-80": 60,
+        "80-100": 60,
+        "<20": 60
+      }
+    },
+    "overlap": {
+      "train\u2229val": 0,
+      "train\u2229test": 0,
+      "val\u2229test": 0
+    }
+  },
+  "text": {
+    "train": 1600,
+    "test": 401,
+    "urgency_dist": {
+      "train": {
+        "high": 534,
+        "low": 533,
+        "medium": 533
+      },
+      "test": {
+        "high": 133,
+        "low": 134,
+        "medium": 134
+      }
+    },
+    "tone_dist": {
+      "train": {
+        "False": 210,
+        "True": 1390
+      },
+      "test": {
+        "False": 50,
+        "True": 351
+      }
+    },
+    "overlap": {
+      "train\u2229test": 0
+    }
+  }
+}

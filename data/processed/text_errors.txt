@@ -1,0 +1,16 @@
+TEXT MODEL ERROR ANALYSIS (F2-4)
+============================================================
+
+[URGENCY CLASSIFIER] 5 misclassified test samples
+  true=medium -> pred=low (conf=0.39) | Lucy is golden with a short tail. Black is all-black as his name. They make a wonderful watchdog pai
+  true=low -> pred=medium (conf=0.50) | Me & my sister Baby Boo are looking for home. We are currently homeless & have to rely on kind souls
+  true=medium -> pred=low (conf=0.45) | Five cute kitties were found near my office -- Ryan, Xiao Tong, Xiao San, Ling Ling and Zoro. Ryan i
+  true=low -> pred=medium (conf=0.39) | Max was rescued from roadside, one of his sister died because a car ran over the body. I feel pity a
+  true=high -> pred=medium (conf=0.37) | it was found around my housing area. my dad once showered him because he accidentally fell into the 
+
+[TONE CLASSIFIER] 5 misclassified test samples
+  true=positive -> pred=negative (conf=0.56) | We found her when she was almost on the verge of death, with her lower jaw fractured in 2 places. We
+  true=negative -> pred=positive (conf=0.64) | Lucy is golden with a short tail. Black is all-black as his name. They make a wonderful watchdog pai
+  true=negative -> pred=positive (conf=0.55) | These 4 puppies were abandoned at the nearby stalls in Klang. Not sure of their background but they 
+  true=positive -> pred=negative (conf=0.56) | Me & my sister Baby Boo are looking for home. We are currently homeless & have to rely on kind souls
+  true=negative -> pred=positive (conf=0.65) | Little Red Bean is still waiting for her forever Home.小红豆还在努力寻找爱它的粑粑麻麻们哦~ Name ：红豆妹Little Red Bean A

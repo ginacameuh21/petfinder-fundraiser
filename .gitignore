@@ -1,0 +1,44 @@
+# --- Python ---
+__pycache__/
+*.py[cod]
+*.pyo
+.venv/
+venv/
+env/
+*.egg-info/
+.pytest_cache/
+
+# --- Environment ---
+.env
+
+# --- Database ---
+data/pawfund.db
+data/pawfund.db-wal
+data/pawfund.db-shm
+*.sqlite
+
+# --- Uploads & runtime data ---
+data/uploads/*
+!data/uploads/.gitkeep
+data/tmp/
+
+# --- ML artifacts (regenerate via training) ---
+models/*.pth
+models/*.pkl
+!models/.gitkeep
+
+# --- Raw datasets (terlalu besar) ---
+data/raw/*
+!data/raw/.gitkeep
+
+# --- Logs ---
+data/access.log
+*.log
+
+# --- OS ---
+.DS_Store
+Thumbs.db
+
+# --- IDE ---
+.vscode/
+.idea/

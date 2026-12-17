@@ -53,10 +53,10 @@
 
 | ID | Tugas | Dependensi | Estimasi | Output | Folder |
 |----|-------|-----------|----------|--------|--------|
-| T-200 | `⬜` Akuisisi & pelabelan dataset: **verifikasi akses** dataset starter (Kaggle *AI Fur Good* / Pawpularity) → Pakai Pawpularity (skor → proxy `visual_appeal`); label `p_condition` via `derive_condition` (threshold konkret, architecture §4.3). **Fallback bila tak tersedia:** generate 50–100 gambar sintetis. Text: generate ±90 kalimat sintetis (`data/gen_text_dataset.py`) | T-004 | 2.5 jam | `data/raw/`, `data/gen_text_dataset.py` | `data/` |
+| T-200 | `⬜` Akuisisi & pelabelan **hybrid dataset**: (1) `petfinder-adoption-prediction/train/train.csv` → Health binary (`healthy` vs `at_risk`), derived `critical` via keyword; (2) `petfinder-pawpularity-score/train.csv` → skor `visual_appeal`; (3) Subset selection: ~3.000 Adoption (balanced) + ~2.000 Pawpularity; (4) Generate 5 dummy pet images (O1). Lihat architecture §4.3. | T-004 | 2.5 jam | `data/processed/subsets/`, `data/select_subsets.py`, `data/gen_text_dataset.py`, `data/gen_dummy_images.py` | `data/` |
 | T-201 | `⬜` Split train/val + normalisasi label (skor Pawpularity → `0..1`) | T-200 | 1 jam | `data/processed/` | `data/` |
 | T-202 | `⬜` Pipeline preprocessing gambar (resize, normalize) + augmentasi | T-201 | 1.5 jam | `ml_model/vision/preprocess.py` | `ml_model/` |
-| T-203 | `⬜` Definisi + training MobileNetV3-small multi-head (transfer learning, CPU fine-tune kepala) → simpan `.pth`. Ikuti **validation strategy** architecture §4.4 (split 70/15/15, metrik macro-F1 & RMSE, baseline) | T-202 | 3 jam | `models/vision_mobilenetv3.pth` | `ml_model/`, `models/` |
+| T-203 | `⬜` Training MobileNetV3-small **multi-head BINARY**: head-1 binary `[healthy, at_risk]` dengan `class_weight='balanced'`, head-2 regressor `visual_appeal`. CPU fine-tune dari pretrained. Split 70/15/15. Simpan `.pth`. | T-202 | 3.5 jam | `models/vision_mobilenetv3.pth` | `ml_model/`, `models/` |
 | T-204 | `⬜` Pipeline teks: cleaning, tokenisasi, TF-IDF vectorizer | T-201 | 1.5 jam | `ml_model/text/pipeline.py` | `ml_model/` |
 | T-205 | `⬜` Training Logistic Regression (urgensi & nada) → simpan `.pkl`. Ikuti **validation strategy** architecture §4.4 (split 80/20, metrik macro-F1, baseline majority) | T-204 | 1.5 jam | `models/text_tfidf.pkl`, `models/text_logreg.pkl` | `ml_model/`, `models/` |
 | T-206 | `⬜` Modul inference (`VisionModel`, `TextModel`, `compute_scores`) sesuai kontrak §4.2 | T-203, T-205 | 2 jam | `ml_model/inference.py` | `ml_model/` |

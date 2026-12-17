@@ -400,16 +400,21 @@ POST /api/pets (multipart)
 | Fungsi | Input | Output |
 |--------|-------|--------|
 | `VisionModel.load(models/vision_mobilenetv3.pth)` | path artefak | instance model |
-| `VisionModel.predict(image_path)` | file gambar | `{ "p_condition": float, "p_condition_classes": [float, float, float], "visual_appeal": float, "p_max": float }` |
+| `VisionModel.predict(image_path)` | file gambar | `{ "p_condition": float, "p_condition_prob": float, "visual_appeal": float, "p_max": float }` |
 | `TextModel.load(models/text_tfidf.pkl, models/text_logreg.pkl)` | path artefak | instance model |
 | `TextModel.predict(story)` | str | `{ "p_urgent": float, "p_positive": float, "p_max": float }` |
 | `compute_scores(vision, text, meta)` | dict 3 sumber | `{ "urgency_score": float, "emotional_appeal": float, "confidence": float }` |
 
-**Arsitektur model vision = classifier multi-head, satu backbone:**
-- **Head-1 (classifier, softmax 3 kelas):** `[healthy, injured, critical]`.
-  `p_condition = P(injured) + P(critical)`; `p_max = max(P(healthy), P(injured), P(critical))`;
-  `p_condition_classes` = ketiga probabilitas (dipakai untuk confidence).
+**Arsitektur model vision = classifier binary multi-head, satu backbone:**
+- **Head-1 (binary classifier, sigmoid 1 output):** `[healthy, at_risk]`.
+  `p_condition = P(at_risk)` (single float 0..1);
+  `p_max = max(p_condition, 1 - p_condition)` (dipakai untuk confidence);
+  `p_condition_prob` = probabilitas mentah (placeholder untuk ekstensi multi-kelas).
 - **Head-2 (regressor, output linier + sigmoid):** `visual_appeal ∈ [0, 1]`.
+- **Rasional binary:** `Health=3` hanya 34 sampel (0.23%) → tidak cukup untuk classifier 3 kelas.
+  Binary `[healthy, at_risk]` punya 14.478 vs 515 sampel — tractable dengan `class_weight='balanced'`.
+- **Derived "critical" label:** via rule-based keyword heuristic dari `Description` (lihat §4.3).
+  Ini **heuristic, bukan model** — tidak ada training, tidak ada macro-F1.
 - Satu MobileNetV3 → **satu training (shared backbone), satu loading**; tidak ada model vision kedua.
 
 **Catatan integrasi:**
@@ -432,37 +437,51 @@ menyatakan dataset dari dua kompetisi sebelumnya **boleh dipakai sebagai starter
 dan secara eksplisit mengizinkan **synthetic data** (larangan hanya untuk *scraping* situs live
 PetFinder.my). Jadi Pawpularity **tersedia**; fallback sintetis juga sah.
 
-- **Vision — dua opsi:**
-  1. **Pawpularity dataset (starter resmi, 9.912 foto)** — sudah punya skor **Pawpularity**
-     (dinormalisasi) → proxy **`visual_appeal`**; plus 12 flag komposisi foto (focus, eyes, face, …).
-  2. **Fallback sintetis (100% reliable)** — generate 50–100 gambar sederhana (warna/shape)
-     dengan label 3 kelas yang kita kontrol sendiri.
-- **Pelabelan `p_condition` (3 kelas `healthy / injured / critical`)** — tidak ada label medis bawaan,
-  jadi pakai **heuristik dari skor Pawpularity**. Threshold konkret (mudah diimplementasi di T-200):
+- **Vision — dua dataset hybrid (satu backbone, dua head):**
 
-```python
-def derive_condition(pawpularity_score: float) -> str:
-    """pawpularity_score: 0-100. Proxy label, BUKAN diagnosis medis nyata."""
-    if pawpularity_score < 30:
-        return "critical"
-    elif pawpularity_score < 60:
-        return "injured"
-    return "healthy"
+  **Head-1 classifier `[healthy, at_risk]`** (kondisi medis):
+  - Sumber: PetFinder.my *Adoption Prediction* (`train/train.csv`).
+  - Label: kolom `Health` → biner
+    - `healthy` = `Health == 1` → 14.478 sampel (96.6%)
+    - `at_risk` = `Health in {2, 3}` → 515 sampel (3.4%)
+  - Imbalance ~28:1 → wajib `class_weight='balanced'` (atau `WeightedRandomSampler`).
+  - Subset training: ~3.000 healthy (sampled) + ~500 at_risk (semua) → ~3.500 total.
+  - ⚠️ **`Health=3` (Critical) hanya 34 sampel (0.23%) — DIABAIKAN** untuk training classifier.
+  - **Derived "critical" (runtime, bukan training)** — rule-based keyword dari `Description`:
+    ```python
+    critical_keywords = ["surgery", "emergency", "critical", "accident",
+                         "life-threatening", "urgent", "amputated", "dialysis"]
+    injured_keywords  = ["injured", "wound", "sick", "ill", "treatment",
+                         "disease", "suffering", "trapped"]
+    ```
+    Diterapkan ke `Description` → menghasilkan ~500–2.000 sampel ber-"critical"-like.
+    **Wajib didokumentasikan sebagai heuristic, bukan ground truth medis.**
 
-# Alternatif bila ingin kelas lebih seimbang (kuantil 33/66):
-def derive_condition_balanced(score, p33, p66):
-    if score <= p33:
-        return "critical"
-    if score <= p66:
-        return "injured"
-    return "healthy"
-```
+  **Head-2 regressor `visual_appeal`:**
+  - Sumber: PetFinder.my *Pawpularity* (`train.csv`).
+  - Label: skor `Pawpularity` (0–100 → normalisasi ÷ 100).
+  - 9.912 sampel, mean 38, std 20.6, skew ke rendah (normal).
+  - Split 70/15/15 stratified per bin skor (lihat §4.4).
 
-- **Text — dataset sintetis:** ±90 kalimat (30 per kelas: `low / medium / high` urgency)
-  di-generate via skrip (`data/gen_text_dataset.py`) + sedikit contoh manual untuk validasi.
-- **Augmentasi:** vision → resize/normalize + horizontal flip; teks → variasi frasa.
-- **⚠️ Keterbatasan (wajib di writeup):** `p_condition` dari heuristik Pawpularity adalah
-  **proxy**, bukan label medis nyata — hanya untuk melatih alur end-to-end, bukan alat diagnosis.
+  **Training gabungan:** satu MobileNetV3 backbone, dua head output. Gambar dari Adoption →
+  loss head-1 aktif, head-2 di-mask (tak ada label appeal); gambar dari Pawpularity → loss head-2
+  aktif, head-1 di-mask. Batch dicampur (sampling dari kedua dataset tiap epoch).
+
+- **Text — deskripsi real dari Adoption (bukan sintetis):**
+  - Sumber: kolom `Description`, 99.9% non-null (±14.980 kalimat), rata-rata 340 karakter.
+  - Subset training: ~1.500–2.000 (efisiensi training).
+  - Label urgency **derived dari `Health` + keywords** (bukan `Health` saja):
+    - `"critical"` = `Health==3` OR ada *critical keyword* → ~500–2.000
+    - `"injured"` = `Health==2` OR ada *injured keyword* → ~1.000–3.000
+    - `"healthy"` = default → ~10.000+
+  - `positive_tone`: keyword heuristic (mis. "happy/playful/adopted" → True; "sad/abused/injured" → False).
+  - **Ini teks REAL dari PetFinder.my — bukan synthetic.**
+- **Augmentasi:** vision → resize/normalize + horizontal flip + random crop; teks → variasi frasa.
+- **⚠️ Keterbatasan (wajib di writeup):**
+  1. `Health=3` (critical) hanya 34 sampel → tidak bisa melatih classifier 3 kelas.
+  2. Label `critical` yang di-*derive* dari keyword adalah **heuristic**, bukan ground truth medis.
+  3. Skor Pawpularity *skew* ke rendah (mean 38) → regressor bias ke nilai rendah.
+  4. Dataset dari 2019/2021 — bukan menggambarkan kondisi PetFinder.my saat ini.
 - Semua sumber data dicatat di `data/` sebagai bahan bagian *"Data used"* pada writeup.
 
 ### 4.4 Validation Strategy (untuk Notebook & Writeup)

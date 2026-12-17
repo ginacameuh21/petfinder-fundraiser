@@ -150,16 +150,16 @@ pada versi model yang sama.
 
 **Cara menghitung (hibrida rule-based + ML):**
 
-Sinyal visual berasal dari **MobileNetV3 multi-head** (lihat §5.2): head-1 adalah *classifier*
-3 kelas `[healthy, injured, critical]`.
+Sinyal visual berasal dari **MobileNetV3 multi-head** (lihat §5.2):
+head-1 adalah **classifier BINARY** `[healthy, at_risk]`.
 
 ```
-# --- Sinyal visual (MobileNetV3 head-1: classifier 3 kelas) ---
-p_condition    = P(injured) + P(critical)   # single float 0..1
+# --- Sinyal visual (head-1: binary classifier) ---
+p_condition    = P(at_risk)                     # single float 0..1
 visual_urgency = p_condition
 
-# --- Sinyal teks (TF-IDF + Logistic Regression biner) ---
-text_urgency   = P(urgent)                   # single float 0..1
+# --- Sinyal teks (TF-IDF + Logistic Regression, 3 kelas low/medium/high) ---
+text_urgency   = P(high) + 0.5 * P(medium)      # urgensi tertimbang dari teks
 
 # --- Sinyal metadata (rule-based, rumus di bawah) ---
 meta_urgency   = meta_urgency(age_months, medical_condition, days_in_shelter)
@@ -169,8 +169,15 @@ urgency_score = round(clip(urgency_raw, 0, 1) * 100, 2)
 ```
 
 - Bobot awal (dapat dikalibrasi via `ml_model/config.py`): `w1=0.35`, `w2=0.40`, `w3=0.25`.
-- `p_condition` = jumlah probabilitas kelas `injured` dan `critical` dari classifier visual
+- `p_condition` = probabilitas kelas `at_risk` dari classifier visual biner
   (model **classifier**, bukan regressor).
+
+**Catatan adaptasi dataset:** Dataset *Adoption Prediction* berisi 96.6% hewan sehat, 3.2%
+injured, dan hanya **0.23% (34 sampel) critical**. Karena 34 sampel terlalu sedikit untuk
+melatih classifier 3 kelas yang reliabel, head-1 memakai **binary classifier** `[healthy, at_risk]`.
+Label "critical" diturunkan via **rule-based keyword heuristic** dari kolom `Description`
+(lihat architecture.md §4.3) — **bukan** langsung output classifier. Label "Critical" pada tabel
+di atas adalah hasil *threshold* `urgency_score`, bukan kelas model.
 
 **Rumus `meta_urgency` (0..1):**
 

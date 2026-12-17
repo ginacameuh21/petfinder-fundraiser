@@ -34,7 +34,7 @@
 | `frontend/` | UI Streamlit: form upload, katalog, rekomendasi, donasi, dashboard. |
 | `backend/` | Orkestrasi: validasi, scoring, ledger, escrow, BTC sim, akses DB. |
 | `ml_model/` | Definisi arsitektur model, pipeline training, dan fungsi inference. |
-| `models/` | Artefak terkompilasi: `vision_mobilenetv3.pth`, `text_tfidf.pkl`, `text_logreg.pkl`. |
+| `models/` | Artefak terkompilasi: `vision_mobilenetv3_ft.pth`, `tfidf_vectorizer.pkl`, `text_urgency_cls.pkl`, `text_tone_cls.pkl`. |
 | `data/` | `pawfund.db`, dataset mentah (`data/raw/`, di-ignore), dan hasil preprocessing. |
 | `tests/` | Test unit & integrasi. |
 
@@ -399,11 +399,18 @@ POST /api/pets (multipart)
 
 | Fungsi | Input | Output |
 |--------|-------|--------|
-| `VisionModel.load(models/vision_mobilenetv3.pth)` | path artefak | instance model |
+| `VisionModel.load(models/vision_mobilenetv3_ft.pth)` | path artefak | instance model |
 | `VisionModel.predict(image_path)` | file gambar | `{ "p_condition": float, "p_condition_prob": float, "visual_appeal": float, "p_max": float }` |
-| `TextModel.load(models/text_tfidf.pkl, models/text_logreg.pkl)` | path artefak | instance model |
+| `TextModel.load(models/tfidf_vectorizer.pkl, models/text_urgency_cls.pkl, models/text_tone_cls.pkl)` | path artefak | instance model |
 | `TextModel.predict(story)` | str | `{ "p_urgent": float, "p_positive": float, "p_max": float }` |
 | `compute_scores(vision, text, meta)` | dict 3 sumber | `{ "urgency_score": float, "emotional_appeal": float, "confidence": float }` |
+
+**Model filenames (actual as of F2-5):**
+- Vision: `models/vision_mobilenetv3_ft.pth` (9.84 MB, partial FT)
+- Text urgency: `models/text_urgency_cls.pkl` (220 KB)
+- Text tone: `models/text_tone_cls.pkl` (74 KB)
+- TF-IDF: `models/tfidf_vectorizer.pkl` (~1 MB)
+- Semua file di-ignore via `.gitignore` (regenerate via training scripts).
 
 **Arsitektur model vision = classifier binary multi-head, satu backbone:**
 - **Head-1 (binary classifier, sigmoid 1 output):** `[healthy, at_risk]`.

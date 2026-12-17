@@ -160,6 +160,10 @@ visual_urgency = p_condition
 
 # --- Sinyal teks (TF-IDF + Logistic Regression, 3 kelas low/medium/high) ---
 text_urgency   = P(high) + 0.5 * P(medium)      # urgensi tertimbang dari teks
+# (Ini formula continuous probability-weighted — BUKAN hard argmax.
+#  Contoh: model outputs P(low)=0.10, P(medium)=0.45, P(high)=0.45 →
+#  text_urgency = 0.45 + 0.5*0.45 = 0.675. Ini lebih informative dibanding
+#  argmax-label mapping karena captures model uncertainty.)
 
 # --- Sinyal metadata (rule-based, rumus di bawah) ---
 meta_urgency   = meta_urgency(age_months, medical_condition, days_in_shelter)
@@ -229,8 +233,10 @@ emotional_appeal = round(clip(appeal_raw, 0, 1) * 100, 2)
 confidence = mean(p_max_vision, p_max_text) * availability_factor
 ```
 
-- `p_max_vision` = probabilitas kelas tertinggi pada **classifier visual 3 kelas**:
-  `max(P(healthy), P(injured), P(critical))`.
+- `p_max_vision` = probabilitas kelas tertinggi pada **classifier visual binari**:
+  `max(p_condition, 1 - p_condition)` where `p_condition = P(at_risk)`.
+  *(p_max_vision memakai formulasi binari karena head-1 classifier bersifat binari
+  `[healthy, at_risk]` per §5.1.)*
 - `p_max_text` = probabilitas tertinggi pada dua output model teks biner:
   `max(P(urgent), P(positive))`.
 - Rumus ini menghasilkan rentang teoretis `0.0`–`1.0` penuh (lebih intuitif untuk writeup).

@@ -1,0 +1,9 @@
+node_modules/
+__pycache__/
+*.pyc
+*.log
+.venv/
+venv/
+*.pth
+*.pkl
+data/raw/

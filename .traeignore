@@ -7,3 +7,6 @@ venv/
 *.pth
 *.pkl
 data/raw/
+petfinder-adoption-prediction/
+petfinder-pawpularity-score/
+*.zip

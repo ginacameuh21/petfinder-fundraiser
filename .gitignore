@@ -42,3 +42,8 @@ Thumbs.db
 # --- IDE ---
 .vscode/
 .idea/
+# --- Kaggle datasets (terlalu besar untuk Git) ---
+petfinder-adoption-prediction/
+petfinder-pawpularity-score/
+*.zip
+

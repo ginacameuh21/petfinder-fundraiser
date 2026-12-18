@@ -36,7 +36,14 @@ class DonationResponse(BaseModel):
     payment_method: str
     status: str
     is_simulated: bool = True
+    escrow_mode: Optional[bool] = None  # nilai settings.ESCROW_MODE saat response dibuat
+    note: Optional[str] = None
     created_at: str
     updated_at: Optional[str] = None
     tx_hash: Optional[str] = None
     btc_address: Optional[str] = None
+
+
+class DonationListResponse(BaseModel):
+    total: int
+    items: list[DonationResponse]

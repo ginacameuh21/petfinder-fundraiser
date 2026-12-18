@@ -1,17 +1,16 @@
 """Donations endpoints — create, list, detail (E-09, E-10, E-11)."""
 
-from __future__ import annotations
-
 import logging
 from datetime import datetime, timezone
 from typing import Optional
 
-from fastapi import APIRouter, Depends, HTTPException, Query
+from fastapi import APIRouter, Depends, HTTPException, Query, Request
 from sqlalchemy.orm import Session
 
 from backend.config import settings
 from backend.db.models import Donation, Donor, Pet
 from backend.db.session import get_db
+from backend.main import limiter
 from backend.schemas.donations import (
     DonationCreate,
     DonationListResponse,
@@ -22,6 +21,7 @@ from backend.services.ledger import (
     refund_donation,
     release_donation,
 )
+from backend.services.safeguards import record_donor_donation
 
 logger = logging.getLogger(__name__)
 
@@ -48,7 +48,9 @@ def _donation_to_response(donation: Donation) -> DonationResponse:
 
 
 @router.post("", status_code=201, response_model=DonationResponse)
+@limiter.limit("10/minute")
 def create_donation(
+    request: Request,
     payload: DonationCreate, db: Session = Depends(get_db)
 ) -> DonationResponse:
     """E-09: buat micro-donation. State akhir ditentukan LedgerService (sinkron)."""
@@ -85,6 +87,13 @@ def create_donation(
     db.commit()
     db.refresh(donation)
     logger.info("Donation created: id=%s pet=%s status=%s", donation.id, pet.id, donation.status)
+
+    # Fraud heuristic (§9.3): velocity > 5 donasi/jam → tandai di log untuk review admin.
+    if record_donor_donation(donation.donor_id):
+        logger.warning(
+            "Donation %s flagged (velocity): donor=%s", donation.id, donation.donor_id
+        )
+
     return _donation_to_response(donation)
 
 

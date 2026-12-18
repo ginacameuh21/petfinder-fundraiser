@@ -15,11 +15,17 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 from fastapi.staticfiles import StaticFiles
+from slowapi import Limiter
+from slowapi.errors import RateLimitExceeded
+from slowapi.middleware import SlowAPIMiddleware
+from slowapi.util import get_remote_address
 from sqlalchemy import text
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
 from backend.config import settings
 from backend.db.session import SessionLocal
+from backend.middleware.access_log import AccessLogMiddleware
+from backend.middleware.ip_block import IPBlockMiddleware
 from backend.services.scoring import ScoringService
 
 logging.basicConfig(level=settings.LOG_LEVEL)
@@ -55,6 +61,11 @@ async def lifespan(app: FastAPI):
 
 app = FastAPI(title="PawFund API", version="0.1.0", lifespan=lifespan)
 
+# --- Safeguards: rate limiting (architecture §9.1) ---
+# Limiter module-level; limit per-route dipasang via @limiter.limit(...) di router.
+limiter = Limiter(key_func=get_remote_address, default_limits=[])
+app.state.limiter = limiter
+
 app.add_middleware(
     CORSMiddleware,
     allow_origins=["http://localhost:8501"],  # Streamlit default
@@ -62,6 +73,13 @@ app.add_middleware(
     allow_methods=["*"],
     allow_headers=["*"],
 )
+
+# --- Middleware safeguards (architecture §9) ---
+# slowapi 0.1.9 mengecualikan route yang sudah didekorasi @limiter.limit,
+# sehingga pengecekan limit tetap dilakukan oleh decorator di level route.
+app.add_middleware(IPBlockMiddleware)  # blokir IP > 20 req/min (§9.3)
+app.add_middleware(AccessLogMiddleware)  # JSON access log (§9.5)
+app.add_middleware(SlowAPIMiddleware)  # per-route limits (§9.1)
 
 
 # --- Static files: foto hewan (harus di-mount di module level, sebelum app start) ---
@@ -104,6 +122,21 @@ async def unhandled_exception_handler(request: Request, exc: Exception):
                 "code": "INTERNAL_ERROR",
                 "message": "Terjadi kesalahan internal.",
                 "details": None,
+            }
+        },
+    )
+
+
+@app.exception_handler(RateLimitExceeded)
+async def rate_limit_exceeded_handler(request: Request, exc: RateLimitExceeded):
+    """429 dengan format error seragam (architecture §9.1)."""
+    return JSONResponse(
+        status_code=429,
+        content={
+            "error": {
+                "code": "RATE_LIMITED",
+                "message": "Terlalu banyak permintaan. Coba lagi nanti.",
+                "details": {"retry_after": 60},
             }
         },
     )

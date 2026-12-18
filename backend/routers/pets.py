@@ -1,7 +1,5 @@
 """Pets endpoints — upload, list, detail, re-score (E-02..E-05)."""
 
-from __future__ import annotations
-
 import logging
 from datetime import datetime, timezone
 from pathlib import Path
@@ -24,6 +22,7 @@ from backend.config import settings
 from backend.db.models import Pet
 from backend.db.session import get_db
 from backend.dependencies import get_scoring_service
+from backend.main import limiter
 from backend.schemas.pets import PetListResponse, PetResponse
 from backend.schemas.score import ScoreResponse
 from backend.services.file_handler import photo_url_for, save_upload
@@ -81,6 +80,7 @@ def _pet_to_response(
 
 
 @router.post("", status_code=201, response_model=PetResponse)
+@limiter.limit("10/minute")
 def create_pet(
     request: Request,
     name: str = Form(...),
@@ -197,6 +197,7 @@ def get_pet(pet_id: int, db: Session = Depends(get_db)) -> PetResponse:
 
 
 @router.post("/{pet_id}/score", response_model=ScoreResponse)
+@limiter.limit("10/minute")
 def rescore_pet(
     pet_id: int,
     request: Request,

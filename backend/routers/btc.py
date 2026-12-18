@@ -1,14 +1,13 @@
 """BTC simulation endpoints — E-14, E-15, E-16 (pure dummy, no real Bitcoin)."""
 
-from __future__ import annotations
-
 import logging
 
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, Depends, Request
 from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 
 from backend.db.session import get_db
+from backend.main import limiter
 from backend.services.btc_sim import (
     confirm_btc_deposit,
     create_btc_deposit,
@@ -27,7 +26,10 @@ class BTCDepositRequest(BaseModel):
 
 
 @router.post("/deposit", status_code=201)
-def btc_deposit(body: BTCDepositRequest, db: Session = Depends(get_db)) -> dict:
+@limiter.limit("10/minute")
+def btc_deposit(
+    request: Request, body: BTCDepositRequest, db: Session = Depends(get_db)
+) -> dict:
     """E-14: buat BTC deposit simulasi."""
     return create_btc_deposit(
         db=db,

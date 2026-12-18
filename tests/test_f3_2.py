@@ -2,17 +2,7 @@
 
 import io
 
-import pytest
-from fastapi.testclient import TestClient
-
-from backend.main import app
-
-
-@pytest.fixture(scope="session")
-def client():
-    """TestClient dengan lifespan aktif (memuat ScoringService sekali)."""
-    with TestClient(app) as c:
-        yield c
+from backend.main import app  # noqa: F401 — dipakai untuk mutasi app.state di 1 test
 
 
 def _sample_jpg_bytes():

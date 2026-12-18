@@ -1,0 +1,21 @@
+﻿=== PawFund full API flow ===
+run_id: 4660bf4f
+
+[1] POST /api/pets                 → 201
+    pet_id=468  urgency=51.38  status=available
+[2] POST /api/donors               → 201
+    donor_id=475
+[3] GET  /api/recommendations      → 200
+    5 recommendations, top match_score=0.8424
+[4] POST /api/donations            → 201
+    donation_id=293  status=held  currency=MYR
+[5] GET  /api/pets/{id}            → 200
+    raised_amount=0.0 (escrow: not yet released)
+[6] POST /api/donations/{id}/escrow/release → 200
+    status=released
+[7] GET  /api/pets/{id}            → 200
+    raised_amount=5.0
+[8] GET  /api/donors/{id}          → 200
+    total_donated=5.0  donation_count=1
+
+=== flow complete ===

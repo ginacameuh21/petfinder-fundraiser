@@ -1,0 +1,15 @@
+﻿warmup OK; pausing 62s untuk window bersih...
+=== Health check ===
+GET  /api/health                  n= 18  p50=3.45ms  p95=21.49ms  min=2.47ms  max=21.49ms  (429=0)
+
+(pause 62s)
+=== List pets ===
+GET  /api/pets                    n= 18  p50=5.87ms  p95=15.87ms  min=5.12ms  max=15.87ms  (429=0)
+
+(pause 62s)
+=== Get pet detail ===
+GET  /api/pets/396                n= 17  p50=4.61ms  p95=12.34ms  min=3.69ms  max=12.34ms  (429=0)
+
+(pause 62s)
+=== Recommendations ===
+GET  /api/recommendations         n= 17  p50=12.37ms  p95=47.52ms  min=11.22ms  max=47.52ms  (429=0)

@@ -1,4 +1,222 @@
+"""Donate page — micro-donation to selected pet."""
+
 import streamlit as st
 
-st.title("💝 Donate")
-st.info("Coming in F5-4 — implement donation widget")
+from api_client import APIError, get_client
+from components import (
+    donor_selector,
+    photo_url_full,
+    show_api_error,
+    simulation_banner,
+    urgency_color,
+)
+
+st.set_page_config(page_title="Donate · PawFund", page_icon="💝", layout="wide")
+st.title("💝 Make a Donation")
+
+simulation_banner()
+
+client = get_client()
+
+# Donor from sidebar
+donor_id = donor_selector(client)
+
+# =========================================================================
+# Check prerequisites
+# =========================================================================
+if not donor_id:
+    st.warning(
+        "👈 **No donor selected.** Please register or enter your Donor ID in the sidebar."
+    )
+    if st.button("→ Go to Donor Profile"):
+        st.switch_page("pages/3_Donor_Profile.py")
+    st.stop()
+
+# Get selected pet from session state
+selected_pet_id = st.session_state.get("selected_pet_id")
+
+if not selected_pet_id:
+    st.info(
+        "**No pet selected.** Browse the catalog or recommendations first, "
+        "then click 'Donate' on any pet to start."
+    )
+    col1, col2 = st.columns(2)
+    with col1:
+        if st.button("📚 Browse Catalog", use_container_width=True):
+            st.switch_page("pages/2_Catalog.py")
+    with col2:
+        if st.button("🎯 View Recommendations", use_container_width=True):
+            st.switch_page("pages/4_Recommendations.py")
+    st.stop()
+
+# Fetch pet
+try:
+    pet = client.get_pet(selected_pet_id)
+except APIError as e:
+    if e.code == "PET_NOT_FOUND":
+        st.error("Selected pet was not found. It may have been removed.")
+        del st.session_state.selected_pet_id
+        st.stop()
+    show_api_error(e)
+    st.stop()
+
+# =========================================================================
+# Pet summary
+# =========================================================================
+st.markdown("### Your selected pet")
+
+with st.container(border=True):
+    col1, col2 = st.columns([1, 2])
+    with col1:
+        if pet.get("photo_url"):
+            st.image(photo_url_full(pet["photo_url"]), use_container_width=True)
+    with col2:
+        label = pet.get("urgency_label") or ""
+        st.markdown(f"#### {urgency_color(label)} {pet['name']}")
+        st.write(f"**Species:** {pet['species']} · **Shelter:** {pet['shelter_name']}")
+        st.write(
+            f"**Story:** {pet['story'][:300]}{'...' if len(pet['story']) > 300 else ''}"
+        )
+
+        if pet.get("urgency_score") is not None:
+            st.write(f"**Urgency:** {pet['urgency_score']:.1f} ({label})")
+
+        if pet.get("target_amount", 0) > 0:
+            pct = pet.get("raised_amount", 0) / pet["target_amount"]
+            st.progress(
+                min(pct, 1.0),
+                text=(
+                    f"RM {pet.get('raised_amount', 0):.2f} / "
+                    f"RM {pet['target_amount']:.2f} ({pct*100:.0f}%)"
+                ),
+            )
+
+# Check if pet is already funded
+if pet.get("status") == "funded":
+    st.warning("🎉 This pet is already fully funded! Choose another pet from the catalog.")
+    if st.button("→ Browse other pets"):
+        st.switch_page("pages/2_Catalog.py")
+    st.stop()
+
+# =========================================================================
+# Donation form
+# =========================================================================
+st.markdown("---")
+st.markdown("### Donation details")
+
+with st.form("donation_form", clear_on_submit=False):
+    amount = st.number_input(
+        "Donation amount (RM)",
+        min_value=1.0,
+        max_value=5.0,
+        value=5.0,
+        step=1.0,
+        help="Micro-donation: RM1 to RM5 per transaction (spec §B3)",
+    )
+
+    payment_method = st.selectbox(
+        "Payment method",
+        options=["wallet"],
+        index=0,
+        help="BTC donations via E-14 coming in F6 (currently only wallet)",
+    )
+
+    note = st.text_area(
+        "Personal message (optional)",
+        placeholder="e.g. 'Semoga cepat sembuh!' or 'Wishing you a happy home'",
+        max_chars=200,
+        height=80,
+    )
+
+    st.markdown(
+        "**Important (escrow simulation):** "
+        "Your donation will enter **escrow** (status=held). "
+        "The shelter decides when to release funds (per spec §5.3). "
+        "Only after release does `raised_amount` increase."
+    )
+
+    submit = st.form_submit_button(
+        "💝 Submit Donation", use_container_width=True, type="primary"
+    )
+
+# =========================================================================
+# Handle submission
+# =========================================================================
+if submit:
+    try:
+        with st.spinner("Processing donation..."):
+            donation = client.create_donation(
+                pet_id=selected_pet_id,
+                donor_id=donor_id,
+                amount=amount,
+                payment_method=payment_method,
+                note=note.strip() if note else None,
+            )
+
+        # Show result
+        st.success(f"✅ **Donation #{donation['id']} confirmed!**")
+        st.balloons()
+
+        col1, col2, col3 = st.columns(3)
+        with col1:
+            st.metric("Amount", f"RM {donation['amount']:.2f}")
+        with col2:
+            st.metric("Status", donation["status"].upper())
+        with col3:
+            st.metric("Transaction ID", donation["id"])
+
+        # Escrow explanation based on status
+        if donation["status"] == "held":
+            st.info(
+                "🔒 **In escrow.** Your donation is **held** — safe but not counted yet. "
+                "The shelter will release funds once the target is reached "
+                "or they decide to close the campaign. "
+                "You can track status via the Shelter Dashboard page."
+            )
+        elif donation["status"] == "confirmed":
+            st.success(
+                "✅ **Counted immediately.** ESCROW_MODE is off in this deployment — "
+                "your donation is already included in the pet's raised amount."
+            )
+
+        st.markdown("---")
+        st.markdown("### What happens next?")
+        st.markdown(
+            """
+1. 🔒 **Donation held in escrow** (status=held)
+2. 📊 **Shelter reviews** the pet's progress on their dashboard
+3. ✅ **Shelter releases funds** when target reached or campaign closes
+4. 💰 **Raised amount updates** and (if target reached) pet marked as `funded`
+5. 🏠 **Pet goes to forever home**
+"""
+        )
+
+        # Actions
+        col_a1, col_a2, col_a3 = st.columns(3)
+        with col_a1:
+            if st.button("💝 Donate again", use_container_width=True):
+                st.rerun()
+        with col_a2:
+            if st.button("🎯 More recommendations", use_container_width=True):
+                st.switch_page("pages/4_Recommendations.py")
+        with col_a3:
+            if st.button("👤 View my profile", use_container_width=True):
+                st.switch_page("pages/3_Donor_Profile.py")
+
+    except APIError as e:
+        if e.code == "PET_ALREADY_FUNDED":
+            st.error("🎉 This pet was just fully funded! Try another pet.")
+        elif e.code == "AMOUNT_OUT_OF_RANGE":
+            st.error("Amount must be between RM1 and RM5.")
+        else:
+            show_api_error(e)
+    except Exception as e:
+        st.error(f"Unexpected error: {e}")
+
+# =========================================================================
+# Cancel / change selection
+# =========================================================================
+st.markdown("---")
+if st.button("🔄 Choose different pet"):
+    del st.session_state.selected_pet_id
+    st.switch_page("pages/2_Catalog.py")

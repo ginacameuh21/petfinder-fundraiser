@@ -17,7 +17,11 @@ from backend.schemas.donations import (
     DonationListResponse,
     DonationResponse,
 )
-from backend.services.ledger import on_donation_created
+from backend.services.ledger import (
+    on_donation_created,
+    refund_donation,
+    release_donation,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -115,4 +119,22 @@ def get_donation(donation_id: int, db: Session = Depends(get_db)) -> DonationRes
     donation = db.query(Donation).filter(Donation.id == donation_id).first()
     if donation is None:
         raise HTTPException(status_code=404, detail="DONATION_NOT_FOUND")
+    return _donation_to_response(donation)
+
+
+@router.post("/{donation_id}/escrow/release", response_model=DonationResponse)
+def release_donation_endpoint(
+    donation_id: int, db: Session = Depends(get_db)
+) -> DonationResponse:
+    """E-12: held → released. Otomatis recompute + auto-funded check."""
+    donation = release_donation(db, donation_id)
+    return _donation_to_response(donation)
+
+
+@router.post("/{donation_id}/escrow/refund", response_model=DonationResponse)
+def refund_donation_endpoint(
+    donation_id: int, db: Session = Depends(get_db)
+) -> DonationResponse:
+    """E-13: held/confirmed → refunded. Recompute (refunded bukan final)."""
+    donation = refund_donation(db, donation_id)
     return _donation_to_response(donation)

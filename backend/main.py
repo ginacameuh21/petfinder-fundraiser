@@ -110,13 +110,13 @@ async def unhandled_exception_handler(request: Request, exc: Exception):
 
 
 # --- Router registry ---
-from backend.routers import donations, donors, pets, recommendations  # noqa: E402
+from backend.routers import btc, donations, donors, pets, recommendations  # noqa: E402
 
 app.include_router(pets.router)
 app.include_router(donors.router)
 app.include_router(recommendations.router)
 app.include_router(donations.router)
-# Router btc (E-14..E-16) didaftarkan di F6.
+app.include_router(btc.router)  # E-14..E-16 (BTC simulation)
 
 
 @app.get("/api/health", tags=["health"])

@@ -241,6 +241,30 @@ class PawFundClient:
             self._handle_error(r)
         return r.json()
 
+    # --- BTC simulation (E-14..E-16, gated by ENABLE_SIMULATION) ---
+    def btc_deposit(
+        self, donor_id: int, pet_id: int, amount_rm: float
+    ) -> Dict[str, Any]:
+        r = self._client.post(
+            "/api/btc/deposit",
+            json={"donor_id": donor_id, "pet_id": pet_id, "amount_rm": amount_rm},
+        )
+        if r.status_code != 201:
+            self._handle_error(r)
+        return r.json()
+
+    def btc_status(self, tx_hash: str) -> Dict[str, Any]:
+        r = self._client.get(f"/api/btc/status/{tx_hash}")
+        if r.status_code != 200:
+            self._handle_error(r)
+        return r.json()
+
+    def btc_confirm(self, tx_hash: str) -> Dict[str, Any]:
+        r = self._client.post(f"/api/btc/confirm/{tx_hash}")
+        if r.status_code != 200:
+            self._handle_error(r)
+        return r.json()
+
     def close(self):
         self._client.close()
 

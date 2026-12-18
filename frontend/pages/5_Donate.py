@@ -1,4 +1,4 @@
-"""Donate page — micro-donation to selected pet."""
+"""Donate page — micro-donation to selected pet (wallet + BTC simulation)."""
 
 import streamlit as st
 
@@ -104,22 +104,42 @@ if pet.get("status") == "funded":
 st.markdown("---")
 st.markdown("### Donation details")
 
-with st.form("donation_form", clear_on_submit=False):
-    amount = st.number_input(
-        "Donation amount (RM)",
-        min_value=1.0,
-        max_value=5.0,
-        value=5.0,
-        step=1.0,
-        help="Micro-donation: RM1 to RM5 per transaction (spec §B3)",
-    )
+payment_method = st.selectbox(
+    "Payment method",
+    options=["wallet", "btc_sim"],
+    index=0,
+    help="wallet = simulated MYR transfer; btc_sim = simulated Bitcoin (no real BTC)",
+)
 
-    payment_method = st.selectbox(
-        "Payment method",
-        options=["wallet"],
-        index=0,
-        help="BTC donations via E-14 coming in F6 (currently only wallet)",
+if payment_method == "btc_sim":
+    st.warning(
+        "⚠️ **BTC Simulation** — No real Bitcoin will be sent. "
+        "A dummy BTC address will be generated for demonstration. "
+        "This is a proof-of-concept for accepting Bitcoin donations; "
+        "a production system would integrate a real payment processor."
     )
+    st.info("BTC donations support RM1–RM100 (larger than wallet's RM1–RM5).")
+
+with st.form("donation_form", clear_on_submit=False):
+    if payment_method == "wallet":
+        amount = st.number_input(
+            "Donation amount (RM)",
+            min_value=1.0,
+            max_value=5.0,
+            value=5.0,
+            step=1.0,
+            help="Micro-donation: RM1 to RM5 per transaction (spec §B3)",
+        )
+    else:
+        amount = st.number_input(
+            "BTC donation amount (RM equivalent)",
+            min_value=1.0,
+            max_value=100.0,
+            value=5.0,
+            step=1.0,
+            key="btc_amount",
+        )
+        st.caption(f"≈ {amount / 300000:.8f} BTC (at fixed rate RM300,000/BTC)")
 
     note = st.text_area(
         "Personal message (optional)",
@@ -140,9 +160,26 @@ with st.form("donation_form", clear_on_submit=False):
     )
 
 # =========================================================================
-# Handle submission
+# Handle submission — BTC branch (E-14)
 # =========================================================================
-if submit:
+if submit and payment_method == "btc_sim":
+    try:
+        with st.spinner("Creating BTC deposit..."):
+            result = client.btc_deposit(
+                donor_id=donor_id,
+                pet_id=selected_pet_id,
+                amount_rm=amount,
+            )
+        st.session_state.last_btc_tx = result
+        st.success("✅ **BTC deposit created!**")
+        st.balloons()
+    except APIError as e:
+        show_api_error(e)
+
+# =========================================================================
+# Handle submission — wallet branch (E-09)
+# =========================================================================
+elif submit:
     try:
         with st.spinner("Processing donation..."):
             donation = client.create_donation(
@@ -212,6 +249,45 @@ if submit:
             show_api_error(e)
     except Exception as e:
         st.error(f"Unexpected error: {e}")
+
+# =========================================================================
+# Persistent BTC panel — survives reruns so the dev confirm button works
+# =========================================================================
+last_btc = st.session_state.get("last_btc_tx")
+if last_btc and last_btc.get("status") == "pending":
+    with st.container(border=True):
+        st.markdown("#### 🪙 BTC transaction (simulated)")
+        st.markdown(
+            f"- Transaction hash: `{last_btc['tx_hash']}`\n"
+            f"- BTC address (dummy): `{last_btc['btc_address']}`\n"
+            f"- Amount: RM {last_btc['amount_rm']:.2f} ≈ "
+            f"{last_btc['amount_btc_sim']:.8f} BTC\n"
+            f"- Status: **{last_btc['status'].upper()}**"
+        )
+        st.info(
+            "🔒 **Simulation only.** This is a dummy BTC transaction. "
+            "In a real system, the donor would send BTC to the address above, "
+            "and once confirmed on-chain, the donation would transition. "
+            "For this demo, use the 'Confirm' button below to simulate confirmation."
+        )
+        if st.button(
+            "🧪 Simulate BTC Confirmation (dev-only)",
+            key=f"btc_confirm_{last_btc['tx_hash']}",
+        ):
+            try:
+                with st.spinner("Simulating BTC confirmation..."):
+                    conf = client.btc_confirm(last_btc["tx_hash"])
+                st.session_state.last_btc_tx = {**last_btc, "status": conf["status"]}
+                st.rerun()
+            except APIError as e:
+                show_api_error(e)
+elif last_btc:
+    st.success(f"✅ BTC deposit status: **{last_btc['status'].upper()}**")
+    if last_btc["status"] == "held":
+        st.info(
+            "🔒 **In escrow.** Release the funds from the Shelter Dashboard "
+            "to count them toward the pet's raised amount."
+        )
 
 # =========================================================================
 # Cancel / change selection

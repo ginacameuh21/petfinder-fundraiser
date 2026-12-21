@@ -9,10 +9,19 @@ Dua mode (otomatis):
 """
 
 import os
+import sys
+from pathlib import Path
 from typing import Any, Dict, Optional, Tuple
 
 import httpx
 import streamlit as st
+
+# Streamlit menambahkan direktori script (frontend/) ke sys.path, bukan repo root.
+# Backend mengimpor paket tingkat-atas (backend/, ml_model/, data/) → pastikan repo
+# root ada di sys.path sebelum `import backend.main` (mode in-process).
+_REPO_ROOT = Path(__file__).resolve().parent.parent
+if str(_REPO_ROOT) not in sys.path:
+    sys.path.insert(0, str(_REPO_ROOT))
 
 # Timeout (hanya berlaku di mode HTTP).
 DEFAULT_TIMEOUT = 60.0

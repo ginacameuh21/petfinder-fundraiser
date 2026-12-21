@@ -11,7 +11,7 @@ import streamlit as st  # noqa: E402
 
 from api_client import APIError, get_client
 from components import (
-    photo_url_full,
+    render_photo,
     show_api_error,
     simulation_banner,
     urgency_color,
@@ -99,7 +99,7 @@ if expanded:
         cols = st.columns([1, 3])
         with cols[0]:
             if expanded.get("photo_url"):
-                st.image(photo_url_full(expanded["photo_url"]), use_container_width=True)
+                render_photo(expanded["photo_url"])
         with cols[1]:
             st.markdown(f"### {urgency_color(expanded.get('urgency_label'))} {expanded['name']}")
             st.write(f"**Species:** {expanded['species']}")
@@ -150,7 +150,7 @@ for idx, pet in enumerate(pets):
             photo_col, info_col = st.columns([1, 2])
             with photo_col:
                 if pet.get("photo_url"):
-                    st.image(photo_url_full(pet["photo_url"]), use_container_width=True)
+                    render_photo(pet["photo_url"])
                 else:
                     st.write("📷 No photo")
             with info_col:

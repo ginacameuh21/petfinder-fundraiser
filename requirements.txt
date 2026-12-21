@@ -4,9 +4,9 @@
 # ============================================================================
 
 # --- PyTorch CPU-only ---
-# Baris di bawah hanya MENAMBAH index (PyPI tetap dipakai untuk paket lain).
-# Untuk jaminan CPU murni di semua platform, jalankan manual:
-#   pip install torch==2.5.1 torchvision==0.20.1 --index-url https://download.pytorch.org/whl/cpu
+# Index tambahan (PyPI tetap dipakai untuk paket lain). Pin `+cpu` memaksa pip
+# mengambil wheel CPU murni dari index PyTorch → tanpa tarikan library CUDA
+# (~2.5 GB) yang akan membengkakkan/melebihi memori Streamlit Cloud.
 --extra-index-url https://download.pytorch.org/whl/cpu
 
 # --- Web framework & server ---
@@ -26,8 +26,8 @@ streamlit==1.41.1           # UI shelter & donatur
 SQLAlchemy==2.0.36          # ORM 2.x (DeclarativeBase)
 
 # --- ML / Data (semua inference lokal, CPU) ---
-torch==2.5.1                # inference + fine-tune (CPU)
-torchvision==0.20.1         # MobileNetV3 + transform (pasangan torch 2.5.1)
+torch==2.5.1+cpu            # inference + fine-tune (CPU murni)
+torchvision==0.20.1+cpu     # MobileNetV3 + transform (pasangan torch 2.5.1)
 Pillow==11.1.0              # I/O & resize gambar
 scikit-learn==1.6.0         # TF-IDF + LogisticRegression
 numpy==2.2.1                # dependency numerik

@@ -11,7 +11,7 @@ import streamlit as st  # noqa: E402
 
 from api_client import APIError, get_client
 from components import (
-    photo_url_full,
+    render_photo,
     show_api_error,
     simulation_banner,
     urgency_color,
@@ -219,7 +219,7 @@ if "last_uploaded_pet" in st.session_state:
         col_a, col_b = st.columns([1, 2])
         with col_a:
             if pet.get("photo_url"):
-                st.image(photo_url_full(pet["photo_url"]), use_container_width=True)
+                render_photo(pet["photo_url"])
         with col_b:
             st.write(f"**Name:** {pet['name']}")
             st.write(

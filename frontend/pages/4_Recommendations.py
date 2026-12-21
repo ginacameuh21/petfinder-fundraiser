@@ -12,7 +12,7 @@ import streamlit as st  # noqa: E402
 from api_client import APIError, get_client
 from components import (
     donor_selector,
-    photo_url_full,
+    render_photo,
     show_api_error,
     simulation_banner,
     urgency_color,
@@ -130,7 +130,7 @@ for idx, item in enumerate(items, 1):
         col_photo, col_info = st.columns([1, 2])
         with col_photo:
             if pet.get("photo_url"):
-                st.image(photo_url_full(pet["photo_url"]), use_container_width=True)
+                render_photo(pet["photo_url"])
         with col_info:
             st.write(f"**Species:** {pet['species']} · **Shelter:** {pet['shelter_name']}")
             if pet.get("location"):

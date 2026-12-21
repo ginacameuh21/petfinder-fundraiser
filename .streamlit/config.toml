@@ -1,0 +1,7 @@
+# Tema terang (preferensi tim). Streamlit Cloud membaca file ini otomatis.
+[theme]
+base = "light"
+primaryColor = "#E8A33D"
+
+[browser]
+gatherUsageStats = false

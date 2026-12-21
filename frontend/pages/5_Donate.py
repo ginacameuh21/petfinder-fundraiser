@@ -12,7 +12,7 @@ import streamlit as st  # noqa: E402
 from api_client import APIError, get_client
 from components import (
     donor_selector,
-    photo_url_full,
+    render_photo,
     show_api_error,
     simulation_banner,
     urgency_color,
@@ -76,7 +76,7 @@ with st.container(border=True):
     col1, col2 = st.columns([1, 2])
     with col1:
         if pet.get("photo_url"):
-            st.image(photo_url_full(pet["photo_url"]), use_container_width=True)
+            render_photo(pet["photo_url"])
     with col2:
         label = pet.get("urgency_label") or ""
         st.markdown(f"#### {urgency_color(label)} {pet['name']}")

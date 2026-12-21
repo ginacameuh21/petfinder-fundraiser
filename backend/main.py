@@ -6,6 +6,7 @@ Router fitur (pets/donors/donations/...) didaftarkan di F3-2+.
 """
 
 import logging
+import os
 from contextlib import asynccontextmanager
 from pathlib import Path
 
@@ -105,9 +106,14 @@ app.add_middleware(
 # --- Middleware safeguards (architecture §9) ---
 # slowapi 0.1.9 mengecualikan route yang sudah didekorasi @limiter.limit,
 # sehingga pengecekan limit tetap dilakukan oleh decorator di level route.
-app.add_middleware(IPBlockMiddleware)  # blokir IP > 60 req/min (§9.3)
 app.add_middleware(AccessLogMiddleware)  # JSON access log (§9.5)
 app.add_middleware(SlowAPIMiddleware)  # per-route limits (§9.1)
+if os.environ.get("PAWFUND_INPROCESS") == "1":
+    # Mode in-process (Streamlit Cloud): semua request berasal dari satu proses,
+    # blokir IP berbasis rate akan memblokir trafik normal → dinonaktifkan.
+    logger.info("Mode in-process: IPBlockMiddleware dinonaktifkan")
+else:
+    app.add_middleware(IPBlockMiddleware)  # blokir IP > 60 req/min (§9.3)
 
 
 # --- Static files: foto hewan (harus di-mount di module level, sebelum app start) ---
@@ -182,7 +188,7 @@ app.include_router(btc.router)  # E-14..E-16 (BTC simulation)
 
 @app.get("/", tags=["health"])
 def root() -> dict:
-    """Root endpoint — dipakai health check platform (mis. HuggingFace Spaces)."""
+    """Root endpoint — dipakai health check platform hosting."""
     return {
         "service": "PawFund API",
         "version": "0.1.0",

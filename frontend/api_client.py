@@ -1,34 +1,93 @@
-"""PawFund API client — wrapper around backend HTTP endpoints.
+"""PawFund API client — satu-satunya jalur komunikasi frontend ke backend.
 
-Semua komunikasi ke backend harus lewat sini (jangan panggil requests/httpx
-langsung dari halaman Streamlit).
+Dua mode (otomatis):
+  * **HTTP mode** — jika `PAWFUND_API_URL` di-set (secrets/env). Backend berjalan
+    sebagai server terpisah (mis. uvicorn lokal atau host lain).
+  * **In-process mode** — jika `PAWFUND_API_URL` tidak di-set (default Streamlit
+    Community Cloud). App Streamlit memanggil aplikasi FastAPI langsung di dalam
+    proses yang sama (tanpa jaringan & tanpa server terpisah) → cukup 1 platform.
 """
 
 import os
-from typing import Any, Dict, Optional
+from typing import Any, Dict, Optional, Tuple
 
 import httpx
+import streamlit as st
 
-
-def _get_api_base_url() -> str:
-    """Resolusi API base URL: Streamlit secrets → env var → localhost default.
-
-    Di Streamlit Community Cloud, set secret `PAWFUND_API_URL` menuju URL backend
-    (mis. https://<user>-pawfund-backend.hf.space).
-    """
-    try:
-        import streamlit as st
-
-        return st.secrets["PAWFUND_API_URL"]
-    except Exception:  # secrets file tidak ada / key hilang / di luar runtime Streamlit
-        return os.environ.get("PAWFUND_API_URL", "http://localhost:8000")
-
-
-API_BASE_URL = _get_api_base_url()
-
-# Timeout for HTTP calls. Dinaikkan ke 60 s untuk toleransi cold start HF Spaces
-# (container sleep saat idle → request pertama bisa ~30-60 s).
+# Timeout (hanya berlaku di mode HTTP).
 DEFAULT_TIMEOUT = 60.0
+
+# Base URL dummy untuk mode in-process (tidak ada HTTP nyata).
+_INPROCESS_BASE_URL = "http://pawfund.inprocess"
+
+# Hasil resolusi config (api_url, inprocess); di-cache setelah dipakai pertama kali.
+_config: Optional[Tuple[Optional[str], bool]] = None
+
+
+def _get_explicit_api_url() -> Optional[str]:
+    """URL backend eksplisit: env var → Streamlit secrets → None (mode in-process).
+
+    `st.secrets` hanya dibaca bila file secrets benar-benar ada; mengaksesnya tanpa
+    file akan memunculkan pesan error "No secrets found" di UI.
+    """
+    url = os.environ.get("PAWFUND_API_URL")
+    if url:
+        return url
+    try:
+        if not st.secrets.load_if_toml_exists():
+            return None
+        return st.secrets["PAWFUND_API_URL"]
+    except Exception:  # di luar runtime Streamlit / key hilang / file rusak
+        return None
+
+
+def _resolve_config() -> Tuple[Optional[str], bool]:
+    """Tentukan (api_url, inprocess) sekali saja, saat benar-benar dibutuhkan.
+
+    Sengaja TIDAK dijalankan ketika modul di-import: halaman memanggil
+    `st.set_page_config()` sebagai perintah Streamlit pertama, dan menyentuh
+    `st.secrets` sebelum itu akan memicu perintah lebih dulu (mis. pada AppTest).
+    """
+    global _config
+    if _config is None:
+        url = _get_explicit_api_url()
+        _config = (url, not url)
+    return _config
+
+
+def is_inprocess() -> bool:
+    """True bila backend dipanggil di dalam proses (bukan HTTP ke server terpisah)."""
+    return _resolve_config()[1]
+
+
+def api_base_url() -> str:
+    """URL dasar backend (mode HTTP) atau base URL dummy (mode in-process)."""
+    url, _ = _resolve_config()
+    return url or _INPROCESS_BASE_URL
+
+
+def absolute_url(path: str) -> str:
+    """Bentuk URL absolut dari path relatif (mis. /static/uploads/x.jpg)."""
+    if not path or path.startswith("http"):
+        return path
+    return f"{api_base_url().rstrip('/')}{path}"
+
+
+@st.cache_resource(show_spinner="Memuat model ML & database (sekali saja)...")
+def _get_inprocess_client():
+    """Buat TestClient ASGI sekali per proses (mode in-process).
+
+    Lifespan FastAPI dijalankan → init_db + auto-seed + muat model ML, dan
+    sengaja dibiarkan hidup selama aplikasi berjalan.
+    """
+    os.environ["PAWFUND_INPROCESS"] = "1"  # WAJIB di-set sebelum import backend.main
+    from starlette.testclient import TestClient
+
+    from backend.main import app
+
+    client = TestClient(app)
+    client.__enter__()  # jalankan lifespan; tidak di-exit
+    return client
 
 
 class APIError(Exception):
@@ -43,10 +102,15 @@ class APIError(Exception):
 
 
 class PawFundClient:
-    def __init__(self, base_url: str = API_BASE_URL, timeout: float = DEFAULT_TIMEOUT):
-        self.base_url = base_url.rstrip("/")
+    def __init__(self, base_url: Optional[str] = None, timeout: float = DEFAULT_TIMEOUT):
+        self.inprocess = is_inprocess()
+        self.base_url = (base_url or api_base_url()).rstrip("/")
         self.timeout = timeout
-        self._client = httpx.Client(base_url=self.base_url, timeout=timeout)
+        if self.inprocess:
+            # Panggil aplikasi FastAPI langsung di dalam proses (tanpa HTTP).
+            self._client = _get_inprocess_client()
+        else:
+            self._client = httpx.Client(base_url=self.base_url, timeout=timeout)
 
     def _handle_error(self, response: httpx.Response) -> None:
         """Parse backend error dan raise APIError."""

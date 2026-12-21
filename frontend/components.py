@@ -1,8 +1,12 @@
 """Shared Streamlit components untuk frontend PawFund."""
 
-from typing import Optional
+from pathlib import Path
+from typing import Optional, Union
 
 import streamlit as st
+
+# Direktori foto (repo root / data / uploads) — dipakai mode in-process.
+_UPLOAD_DIR = Path(__file__).resolve().parent.parent / "data" / "uploads"
 
 
 def simulation_banner():
@@ -22,15 +26,37 @@ def show_api_error(err):
             st.json(err.details)
 
 
-def photo_url_full(photo_url: str) -> str:
-    """Konversi photo_url relatif (/static/uploads/x.jpg) menjadi URL absolut."""
-    from api_client import API_BASE_URL
+def photo_source(photo_url: str) -> Optional[Union[bytes, str]]:
+    """Sumber gambar untuk `st.image`.
 
+    * Mode in-process (Streamlit Cloud, tanpa HTTP): baca bytes langsung dari
+      `data/uploads/` → tidak butuh server backend terpisah.
+    * Mode HTTP: pakai URL absolut ke backend.
+    Mengembalikan None bila tidak ada gambar yang bisa ditampilkan.
+    """
     if not photo_url:
-        return ""
+        return None
     if photo_url.startswith("http"):
         return photo_url
-    return f"{API_BASE_URL.rstrip('/')}{photo_url}"
+
+    filename = photo_url.rstrip("/").split("/")[-1]
+    path = _UPLOAD_DIR / filename
+    if path.is_file():
+        return path.read_bytes()
+
+    # File lokal tak ada: hanya berguna bila backend berjalan sebagai server HTTP.
+    from api_client import absolute_url, is_inprocess
+
+    if is_inprocess():
+        return None
+    return absolute_url(photo_url)
+
+
+def render_photo(photo_url: str) -> None:
+    """Render foto pet; tidak menampilkan apa pun bila sumber gambar tak ada."""
+    src = photo_source(photo_url)
+    if src is not None:
+        st.image(src, use_container_width=True)
 
 
 def donor_selector(client):
@@ -91,7 +117,7 @@ def pet_card(pet: dict, show_actions: bool = False, client=None):
     cols = st.columns([1, 2])
     with cols[0]:
         if pet.get("photo_url"):
-            st.image(photo_url_full(pet["photo_url"]), use_container_width=True)
+            render_photo(pet["photo_url"])
     with cols[1]:
         st.write(
             f"**Species:** {pet['species']}"

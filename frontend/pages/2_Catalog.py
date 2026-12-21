@@ -1,6 +1,13 @@
 """Catalog page — browse all available pets."""
 
-import streamlit as st
+# Streamlit Cloud menjalankan app dari CWD repo root — pastikan `frontend/`
+# ada di sys.path agar `from api_client import ...` / `components` bekerja.
+import sys
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).parent.parent))
+
+import streamlit as st  # noqa: E402
 
 from api_client import APIError, get_client
 from components import (

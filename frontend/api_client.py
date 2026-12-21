@@ -9,11 +9,26 @@ from typing import Any, Dict, Optional
 
 import httpx
 
-# API_BASE_URL resolution: env → default
-API_BASE_URL = os.environ.get("PAWFUND_API_URL", "http://localhost:8000")
 
-# Timeout for HTTP calls (scoring can take ~1s)
-DEFAULT_TIMEOUT = 30.0
+def _get_api_base_url() -> str:
+    """Resolusi API base URL: Streamlit secrets → env var → localhost default.
+
+    Di Streamlit Community Cloud, set secret `PAWFUND_API_URL` menuju URL backend
+    (mis. https://<user>-pawfund-backend.hf.space).
+    """
+    try:
+        import streamlit as st
+
+        return st.secrets["PAWFUND_API_URL"]
+    except Exception:  # secrets file tidak ada / key hilang / di luar runtime Streamlit
+        return os.environ.get("PAWFUND_API_URL", "http://localhost:8000")
+
+
+API_BASE_URL = _get_api_base_url()
+
+# Timeout for HTTP calls. Dinaikkan ke 60 s untuk toleransi cold start HF Spaces
+# (container sleep saat idle → request pertama bisa ~30-60 s).
+DEFAULT_TIMEOUT = 60.0
 
 
 class APIError(Exception):

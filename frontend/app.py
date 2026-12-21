@@ -1,6 +1,14 @@
 """PawFund — Micro-Donation Matching Engine (Streamlit frontend)."""
 
-import streamlit as st
+# Streamlit Cloud menjalankan `streamlit run frontend/app.py` dengan CWD = repo root,
+# sehingga direktori `frontend/` perlu eksplisit di sys.path agar
+# `from api_client import ...` / `from components import ...` tetap bekerja.
+import sys
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).parent))
+
+import streamlit as st  # noqa: E402
 
 st.set_page_config(
     page_title="PawFund — Micro-Donation Matching",

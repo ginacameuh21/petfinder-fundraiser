@@ -1,0 +1,37 @@
+# VCS & runtime caches
+.git/
+.venv/
+venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+
+# Data runtime (DB, log, uploads) — di-seed/dibuat saat startup.
+data/pawfund.db
+data/pawfund.db-wal
+data/pawfund.db-shm
+data/access.log
+data/tmp/
+data/uploads/*
+# 5 foto seed hewan WAJIB ikut (dipakai oleh data/seed.py)
+!data/uploads/.gitkeep
+!data/uploads/milo.jpg
+!data/uploads/bella.jpg
+!data/uploads/rocky.jpg
+!data/uploads/coco.jpg
+!data/uploads/shadow.jpg
+
+# Dataset mentah & cache fitur (besar, tidak dipakai runtime)
+data/raw/
+data/processed/
+
+# Artefak training (bukan model runtime)
+models/vision_head1_cls.pth
+models/vision_head2_reg.pth
+models/vision_mobilenetv3.pth
+
+# Non-runtime
+tests/
+docs/
+notebooks/
+scripts/

@@ -23,6 +23,7 @@ from sqlalchemy import text
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
 from backend.config import settings
+from backend.db.init_db import init_db
 from backend.db.session import SessionLocal
 from backend.middleware.access_log import AccessLogMiddleware
 from backend.middleware.ip_block import IPBlockMiddleware
@@ -39,6 +40,30 @@ async def lifespan(app: FastAPI):
         settings.ENABLE_SIMULATION,
         settings.ESCROW_MODE,
     )
+
+    # Siapkan DB: buat tabel bila belum ada, lalu seed bila kosong.
+    # Penting untuk deploy fresh (HF Spaces) — DB selalu terisi data demo.
+    try:
+        init_db()
+        from backend.db.models import Donor, Pet
+
+        db = SessionLocal()
+        try:
+            pet_count = db.query(Pet).count()
+            donor_count = db.query(Donor).count()
+        finally:
+            db.close()
+
+        if pet_count == 0 and donor_count == 0:
+            logger.info("DB kosong — menjalankan seed data demo")
+            from data.seed import seed
+
+            seed()
+            logger.info("Seed selesai")
+        else:
+            logger.info("DB berisi %s pets, %s donors", pet_count, donor_count)
+    except Exception as e:  # noqa: BLE001 — jangan crash startup demi availability
+        logger.error("DB init/seed gagal: %s", e)
 
     # Muat model ML (vision + text) sekali → singleton di app.state.
     # Bila artefak hilang, app tetap start (routes akan return MODEL_UNAVAILABLE).
@@ -68,7 +93,10 @@ app.state.limiter = limiter
 
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["http://localhost:8501"],  # Streamlit default
+    allow_origins=["http://localhost:8501"],  # Streamlit lokal
+    # Streamlit Community Cloud memakai subdomain https://<app>.streamlit.app
+    # (regex, bukan wildcard "*", agar tetap aman dengan allow_credentials=True)
+    allow_origin_regex=r"https://.*\.streamlit\.app",
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],
@@ -77,7 +105,7 @@ app.add_middleware(
 # --- Middleware safeguards (architecture §9) ---
 # slowapi 0.1.9 mengecualikan route yang sudah didekorasi @limiter.limit,
 # sehingga pengecekan limit tetap dilakukan oleh decorator di level route.
-app.add_middleware(IPBlockMiddleware)  # blokir IP > 20 req/min (§9.3)
+app.add_middleware(IPBlockMiddleware)  # blokir IP > 60 req/min (§9.3)
 app.add_middleware(AccessLogMiddleware)  # JSON access log (§9.5)
 app.add_middleware(SlowAPIMiddleware)  # per-route limits (§9.1)
 
@@ -150,6 +178,18 @@ app.include_router(donors.router)
 app.include_router(recommendations.router)
 app.include_router(donations.router)
 app.include_router(btc.router)  # E-14..E-16 (BTC simulation)
+
+
+@app.get("/", tags=["health"])
+def root() -> dict:
+    """Root endpoint — dipakai health check platform (mis. HuggingFace Spaces)."""
+    return {
+        "service": "PawFund API",
+        "version": "0.1.0",
+        "status": "ok",
+        "docs": "/docs",
+        "health": "/api/health",
+    }
 
 
 @app.get("/api/health", tags=["health"])

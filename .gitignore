@@ -28,10 +28,19 @@ data/uploads/*
 !data/uploads/shadow.jpg
 data/tmp/
 
-# --- ML artifacts (regenerate via training) ---
+# --- ML artifacts ---
+# Artefak training (jangan di-commit — regenerate via training script):
+models/vision_head1_cls.pth
+models/vision_head2_reg.pth
+models/vision_mobilenetv3.pth   # model lama F2-3, tidak dipakai runtime
 models/*.pth
 models/*.pkl
 !models/.gitkeep
+# Model RUNTIME yang WAJIB di-commit untuk deploy (~11MB total):
+!models/vision_mobilenetv3_ft.pth
+!models/tfidf_vectorizer.pkl
+!models/text_urgency_cls.pkl
+!models/text_tone_cls.pkl
 
 # --- Feature cache (regenerate via extract_features.py) ---
 data/processed/features/

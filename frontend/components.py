@@ -73,7 +73,10 @@ html, body, [class*="css"] {
 /* ---------------- Cards ---------------- */
 div[data-testid="stVerticalBlockBorderWrapper"] {
   border-radius: 18px !important;
-  border: 1px solid rgba(232,163,61,0.20) !important;
+  border: 1px solid rgba(232,163,61,0.22) !important;
+  /* Padding bawaan Streamlit hanya ~15px → terlalu mepet. Perbesar agar ada
+     ruang aman antara garis kartu dan elemen di dalamnya. */
+  padding: 22px 24px 24px !important;
   box-shadow: 0 4px 16px rgba(0,0,0,0.05);
   background: #fff;
   transition: transform .18s ease, box-shadow .18s ease, border-color .18s ease;
@@ -85,7 +88,9 @@ div[data-testid="stVerticalBlockBorderWrapper"]:hover {
 }
 
 /* ---------------- Images ---------------- */
+[data-testid="stImage"] { margin-bottom: 6px; }
 [data-testid="stImage"] img {
+  display: block;
   border-radius: 14px;
   object-fit: cover;
   width: 100%;
@@ -98,12 +103,12 @@ div[data-testid="stVerticalBlockBorderWrapper"]:hover {
 /* ---------------- Card typography ---------------- */
 .pf-card-head {
   display: flex; align-items: center; justify-content: space-between;
-  gap: 8px; margin-top: 12px;
+  gap: 10px; margin-top: 4px;
 }
 .pf-card-name { font-size: 1.35rem; font-weight: 800; color: #2B2118; }
-.pf-card-meta { font-size: 0.85rem; color: #8A7A66; margin-top: 3px; }
+.pf-card-meta { font-size: 0.85rem; color: #8A7A66; margin-top: 4px; }
 .pf-card-story {
-  font-size: 0.9rem; color: #5B4E42; margin-top: 10px; line-height: 1.5;
+  font-size: 0.9rem; color: #5B4E42; margin-top: 14px; line-height: 1.55;
 }
 .pf-badge {
   display: inline-block; padding: 4px 12px; border-radius: 999px;
@@ -117,9 +122,9 @@ div[data-testid="stVerticalBlockBorderWrapper"]:hover {
 }
 
 /* ---------------- Stat chips ---------------- */
-.pf-stats { display: flex; gap: 8px; margin: 10px 0 2px; }
+.pf-stats { display: flex; gap: 8px; margin: 12px 0 4px; }
 .pf-stat {
-  flex: 1; min-width: 0; background: #FFF8F1; border-radius: 12px; padding: 8px 6px;
+  flex: 1; min-width: 0; background: #FFF8F1; border-radius: 12px; padding: 10px 8px;
   text-align: center; border: 1px solid rgba(232,163,61,0.20);
 }
 .pf-stat-val { display: block; font-size: 1.15rem; font-weight: 800; color: #E8590C; }

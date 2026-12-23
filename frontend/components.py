@@ -12,9 +12,9 @@ _UPLOAD_DIR = Path(__file__).resolve().parent.parent / "data" / "uploads"
 def simulation_banner():
     """Tampilkan peringatan SIMULASI (per architecture §6.3 / spec §6.5)."""
     st.warning(
-        "⚠️ **SIMULASI — bukan uang nyata.** "
-        "Semua donasi, escrow, dan pembayaran di aplikasi ini adalah simulasi. "
-        "Tidak ada uang yang benar-benar berpindah tangan."
+        "⚠️ **SIMULATION — not real money.** "
+        "All donations, escrow, and payments in this app are simulated. "
+        "No money actually changes hands."
     )
 
 

@@ -11,14 +11,17 @@ import streamlit as st  # noqa: E402
 
 from api_client import APIError, get_client
 from components import (
+    inject_css,
     render_photo,
+    section_title,
     show_api_error,
     simulation_banner,
     urgency_color,
 )
 
 st.set_page_config(page_title="Upload Pet · PawFund", page_icon="🐾", layout="wide")
-st.title("🐾 Upload Pet for AI Scoring")
+inject_css()
+section_title("🐾 Upload Pet for AI Scoring")
 
 simulation_banner()
 

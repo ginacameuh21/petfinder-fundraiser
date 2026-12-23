@@ -12,14 +12,17 @@ import streamlit as st  # noqa: E402
 from api_client import APIError, get_client
 from components import (
     donor_selector,
-    render_photo,
+    inject_css,
+    pet_card,
+    section_title,
     show_api_error,
     simulation_banner,
-    urgency_color,
 )
 
 st.set_page_config(page_title="Recommendations · PawFund", page_icon="🎯", layout="wide")
-st.title("🎯 Personalized Recommendations")
+inject_css()
+
+section_title("🎯 Personalized Recommendations")
 
 simulation_banner()
 
@@ -114,66 +117,16 @@ for idx, item in enumerate(items, 1):
     except APIError:
         continue
 
-    with st.container(border=True):
-        # Rank + header
-        col_rank, col_main = st.columns([1, 10])
-        with col_rank:
-            st.markdown(f"## #{idx}")
-            st.markdown(f"**{item['match_score']:.2f}**")
-            st.caption("match")
-        with col_main:
-            label = pet.get("urgency_label") or ""
-            st.markdown(f"### {urgency_color(label)} {item['name']}")
-            st.caption(item.get("reason", ""))
-
-        # Content
-        col_photo, col_info = st.columns([1, 2])
-        with col_photo:
-            if pet.get("photo_url"):
-                render_photo(pet["photo_url"])
-        with col_info:
-            st.write(f"**Species:** {pet['species']} · **Shelter:** {pet['shelter_name']}")
-            if pet.get("location"):
-                st.write(f"**Location:** {pet['location']}")
-
-            # Match score breakdown
-            st.write(f"**Match score:** {item['match_score']:.3f}")
-            if pet.get("urgency_score") is not None:
-                st.write(f"**Urgency:** {pet['urgency_score']:.1f}" + (f" ({label})" if label else ""))
-            if pet.get("emotional_appeal") is not None:
-                st.write(f"**Appeal:** {pet['emotional_appeal']:.1f}")
-
-            # Progress
-            if pet.get("target_amount", 0) > 0:
-                pct = pet.get("raised_amount", 0) / pet["target_amount"]
-                st.progress(
-                    min(pct, 1.0),
-                    text=(
-                        f"RM {pet.get('raised_amount', 0):.0f} / "
-                        f"{pet['target_amount']:.0f} ({pct*100:.0f}%)"
-                    ),
-                )
-
-            # Story
-            st.caption(pet.get("story", "")[:200] + "...")
-
-        # Actions
-        col_a1, col_a2 = st.columns(2)
-        with col_a1:
-            if st.button(
-                f"💝 Donate to {item['name']}",
-                key=f"rec_donate_{pet_id}",
-                use_container_width=True,
-            ):
-                st.session_state.selected_pet_id = pet_id
-                st.switch_page("pages/5_Donate.py")
-        with col_a2:
-            if st.button(
-                "🔄 Refresh recommendations",
-                key=f"rec_refresh_{pet_id}",
-                use_container_width=True,
-            ):
-                st.rerun()
+    col_card, _ = st.columns([1, 1])
+    with col_card:
+        pet_card(
+            pet,
+            show_actions=True,
+            key_prefix="rec",
+            rank=idx,
+            match_score=item.get("match_score"),
+            reason=item.get("reason"),
+        )
 
 # =========================================================================
 # Footer

@@ -16,7 +16,7 @@ def _email(p):
 
 
 def _sample_jpg_bytes():
-    with open("data/uploads/milo.jpg", "rb") as f:
+    with open("data/uploads/milo_1.jpg", "rb") as f:
         return f.read()
 
 

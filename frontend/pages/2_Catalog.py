@@ -11,15 +11,18 @@ import streamlit as st  # noqa: E402
 
 from api_client import APIError, get_client
 from components import (
-    render_photo,
+    inject_css,
+    pet_card,
+    section_title,
     show_api_error,
     simulation_banner,
-    urgency_color,
 )
 
 st.set_page_config(page_title="Catalog · PawFund", page_icon="📚", layout="wide")
-st.title("📚 Pet Catalog")
-st.caption("Browse all available pets. Use filters to find your match.")
+inject_css()
+
+section_title("📚 Pet Catalog")
+st.caption("Browse every pet waiting for help. Filter to find your perfect match.")
 
 simulation_banner()
 
@@ -70,7 +73,7 @@ with col4:
 # =========================================================================
 # Fetch data
 # =========================================================================
-page_size = 20
+page_size = 12
 if "catalog_offset" not in st.session_state:
     st.session_state.catalog_offset = 0
 
@@ -95,26 +98,14 @@ except APIError as e:
 # =========================================================================
 expanded = st.session_state.get("expanded_pet")
 if expanded:
-    with st.container(border=True):
-        cols = st.columns([1, 3])
-        with cols[0]:
-            if expanded.get("photo_url"):
-                render_photo(expanded["photo_url"])
-        with cols[1]:
-            st.markdown(f"### {urgency_color(expanded.get('urgency_label'))} {expanded['name']}")
-            st.write(f"**Species:** {expanded['species']}")
-            st.write(f"**Shelter:** {expanded['shelter_name']}")
-            if expanded.get("location"):
-                st.write(f"**Location:** {expanded['location']}")
-            st.write(f"**Medical condition:** {expanded.get('medical_condition')}")
-            if expanded.get("urgency_score") is not None:
-                st.write(f"**Urgency:** {expanded['urgency_score']:.1f}")
-            if expanded.get("emotional_appeal") is not None:
-                st.write(f"**Appeal:** {expanded['emotional_appeal']:.1f}")
-            st.write(f"**Story:** {expanded.get('story', '')}")
-        if st.button("✖ Close details"):
-            del st.session_state.expanded_pet
-            st.rerun()
+    st.markdown("### 🔍 Selected pet")
+    detail_col, _ = st.columns([1, 1])
+    with detail_col:
+        pet_card(expanded, show_actions=True, key_prefix="detail")
+    if st.button("✖ Close details"):
+        del st.session_state.expanded_pet
+        st.rerun()
+    st.markdown("---")
 
 # =========================================================================
 # Results header
@@ -128,69 +119,19 @@ end_idx = min(st.session_state.catalog_offset + page_size, total)
 st.markdown(f"**Showing {start_idx}–{end_idx} of {total} pets**")
 
 # =========================================================================
-# Pet grid
+# Pet grid (2 columns)
 # =========================================================================
-# 2-column grid (nice on wide screen)
 cols = st.columns(2)
 
 for idx, pet in enumerate(pets):
     col = cols[idx % 2]
     with col:
-        with st.container(border=True):
-            # Header
-            label = pet.get("urgency_label", "")
-            color_icon = urgency_color(label)
-            st.markdown(f"### {color_icon} {pet['name']}")
-            st.caption(
-                f"#{pet['id']} · {pet['species']}"
-                + (f" · {pet.get('breed')}" if pet.get("breed") else "")
-            )
-
-            # Photo + info row
-            photo_col, info_col = st.columns([1, 2])
-            with photo_col:
-                if pet.get("photo_url"):
-                    render_photo(pet["photo_url"])
-                else:
-                    st.write("📷 No photo")
-            with info_col:
-                st.write(f"**Shelter:** {pet['shelter_name']}")
-                if pet.get("location"):
-                    st.write(f"**Location:** {pet['location']}")
-
-                # Scores
-                if pet.get("urgency_score") is not None:
-                    st.write(f"**Urgency:** {pet['urgency_score']:.1f} ({label})")
-                if pet.get("emotional_appeal") is not None:
-                    st.write(f"**Appeal:** {pet['emotional_appeal']:.1f}")
-
-                # Progress
-                if pet.get("target_amount", 0) > 0:
-                    pct = pet.get("raised_amount", 0) / pet["target_amount"]
-                    st.progress(
-                        min(pct, 1.0),
-                        text=f"RM {pet.get('raised_amount', 0):.0f} / {pet['target_amount']:.0f}",
-                    )
-
-            # Story excerpt
-            story = pet.get("story", "")
-            st.caption(story[:150] + ("..." if len(story) > 150 else ""))
-
-            # Actions
-            action_col1, action_col2 = st.columns(2)
-            with action_col1:
-                if st.button(
-                    "💝 Donate", key=f"cat_donate_{pet['id']}", use_container_width=True
-                ):
-                    st.session_state.selected_pet_id = pet["id"]
-                    st.switch_page("pages/5_Donate.py")
-            with action_col2:
-                if st.button(
-                    "📋 Details", key=f"cat_detail_{pet['id']}", use_container_width=True
-                ):
-                    st.session_state.selected_pet_id = pet["id"]
-                    st.session_state.expanded_pet = pet
-                    st.rerun()
+        pet_card(
+            pet,
+            show_actions=True,
+            show_details=True,
+            key_prefix="cat",
+        )
 
 # =========================================================================
 # Pagination

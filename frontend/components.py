@@ -1,5 +1,6 @@
 """Shared Streamlit components untuk frontend PawFund."""
 
+from html import escape
 from pathlib import Path
 from typing import Optional, Union
 
@@ -7,6 +8,171 @@ import streamlit as st
 
 # Direktori foto (repo root / data / uploads) — dipakai mode in-process.
 _UPLOAD_DIR = Path(__file__).resolve().parent.parent / "data" / "uploads"
+
+# Warna badge per label urgensi: (background, foreground, ikon).
+_BADGE_STYLE = {
+    "Critical": ("#FEE2E2", "#DC2626", "🔴"),
+    "High": ("#FFEDD5", "#EA580C", "🟠"),
+    "Medium": ("#FEF9C3", "#CA8A04", "🟡"),
+    "Low": ("#DCFCE7", "#16A34A", "🟢"),
+}
+
+_CUSTOM_CSS = """
+<style>
+/* ---------------- Global ---------------- */
+.stApp {
+  background: linear-gradient(180deg, #FFF8F1 0%, #FFFFFF 360px);
+}
+html, body, [class*="css"] {
+  font-family: 'Segoe UI', 'Inter', system-ui, -apple-system, sans-serif;
+}
+.block-container { padding-top: 2.4rem; padding-bottom: 3rem; max-width: 1200px; }
+
+/* ---------------- Sidebar ---------------- */
+[data-testid="stSidebar"] {
+  background: #FFFBF6;
+  border-right: 1px solid rgba(232,163,61,0.18);
+}
+
+/* ---------------- Hero ---------------- */
+.pf-hero {
+  position: relative;
+  background: linear-gradient(135deg, #FF9A6B 0%, #FF6B6B 48%, #E8A33D 100%);
+  border-radius: 22px;
+  padding: 44px 42px;
+  color: #fff;
+  box-shadow: 0 18px 40px rgba(255,107,107,0.28);
+  overflow: hidden;
+  margin-bottom: 24px;
+}
+.pf-hero::after {
+  content: "";
+  position: absolute; right: -70px; top: -70px;
+  width: 260px; height: 260px; border-radius: 50%;
+  background: rgba(255,255,255,0.16);
+}
+.pf-hero h1 {
+  font-size: 2.7rem; font-weight: 800; margin: 0 0 8px 0;
+  color: #fff; letter-spacing: -0.6px; line-height: 1.1;
+}
+.pf-hero p {
+  font-size: 1.15rem; margin: 0; opacity: 0.96;
+  max-width: 660px; line-height: 1.5;
+}
+.pf-hero .pf-pills { margin-top: 20px; display: flex; gap: 10px; flex-wrap: wrap; }
+.pf-pill {
+  background: rgba(255,255,255,0.22);
+  border: 1px solid rgba(255,255,255,0.38);
+  padding: 6px 15px; border-radius: 999px;
+  font-size: 0.85rem; font-weight: 600; color: #fff;
+}
+
+/* ---------------- Cards ---------------- */
+div[data-testid="stVerticalBlockBorderWrapper"] {
+  border-radius: 18px !important;
+  border: 1px solid rgba(232,163,61,0.20) !important;
+  box-shadow: 0 4px 16px rgba(0,0,0,0.05);
+  background: #fff;
+  transition: transform .18s ease, box-shadow .18s ease, border-color .18s ease;
+}
+div[data-testid="stVerticalBlockBorderWrapper"]:hover {
+  transform: translateY(-4px);
+  box-shadow: 0 16px 34px rgba(0,0,0,0.12);
+  border-color: rgba(255,107,107,0.45) !important;
+}
+
+/* ---------------- Images ---------------- */
+[data-testid="stImage"] img {
+  border-radius: 14px;
+  object-fit: cover;
+  width: 100%;
+}
+.pf-noimg {
+  background: #F6F1EA; border-radius: 14px; padding: 52px 0;
+  text-align: center; color: #B9AA98; font-weight: 600;
+}
+
+/* ---------------- Card typography ---------------- */
+.pf-card-head {
+  display: flex; align-items: center; justify-content: space-between;
+  gap: 8px; margin-top: 12px;
+}
+.pf-card-name { font-size: 1.35rem; font-weight: 800; color: #2B2118; }
+.pf-card-meta { font-size: 0.85rem; color: #8A7A66; margin-top: 3px; }
+.pf-card-story {
+  font-size: 0.9rem; color: #5B4E42; margin-top: 10px; line-height: 1.5;
+}
+.pf-badge {
+  display: inline-block; padding: 4px 12px; border-radius: 999px;
+  font-size: 0.78rem; font-weight: 700; letter-spacing: .2px;
+  white-space: nowrap;
+}
+.pf-rank {
+  display: inline-block; background: linear-gradient(135deg,#FF8A5B,#FF6B6B);
+  color: #fff; font-weight: 800; border-radius: 10px;
+  padding: 2px 11px; font-size: 0.9rem; margin-right: 8px;
+}
+
+/* ---------------- Stat chips ---------------- */
+.pf-stats { display: flex; gap: 10px; margin: 10px 0 2px; }
+.pf-stat {
+  flex: 1; background: #FFF8F1; border-radius: 12px; padding: 8px 10px;
+  text-align: center; border: 1px solid rgba(232,163,61,0.20);
+}
+.pf-stat-val { display: block; font-size: 1.25rem; font-weight: 800; color: #E8590C; }
+.pf-stat-lbl {
+  display: block; font-size: 0.68rem; text-transform: uppercase;
+  letter-spacing: .5px; color: #8A7A66;
+}
+
+/* ---------------- Buttons ---------------- */
+.stButton > button {
+  border-radius: 10px;
+  border: 1px solid rgba(255,107,107,0.35);
+  font-weight: 600;
+  transition: all .15s ease;
+}
+.stButton > button:hover {
+  border-color: #FF6B6B;
+  color: #FF6B6B;
+}
+.stButton > button[kind="primary"] {
+  background: linear-gradient(135deg,#FF8A5B,#FF6B6B);
+  border: none; color: #fff;
+}
+.stButton > button[kind="primary"]:hover { color: #fff; opacity: .92; }
+
+/* ---------------- Section title ---------------- */
+.pf-section {
+  font-size: 1.5rem; font-weight: 800; color: #2B2118;
+  margin: 8px 0 4px 0;
+}
+</style>
+"""
+
+
+def inject_css() -> None:
+    """Suntikkan CSS tema kustom ke halaman."""
+    st.markdown(_CUSTOM_CSS, unsafe_allow_html=True)
+
+
+def hero(title: str, subtitle: str, pills: Optional[list[str]] = None) -> None:
+    """Render hero banner bergradien di bagian atas halaman."""
+    pill_html = ""
+    if pills:
+        pill_html = '<div class="pf-pills">' + "".join(
+            f'<span class="pf-pill">{escape(p)}</span>' for p in pills
+        ) + "</div>"
+    st.markdown(
+        f'<div class="pf-hero"><h1>{escape(title)}</h1>'
+        f"<p>{escape(subtitle)}</p>{pill_html}</div>",
+        unsafe_allow_html=True,
+    )
+
+
+def section_title(text: str) -> None:
+    """Judul seksi yang konsisten dengan tema."""
+    st.markdown(f'<div class="pf-section">{escape(text)}</div>', unsafe_allow_html=True)
 
 
 def simulation_banner():
@@ -108,53 +274,138 @@ def urgency_color(label: Optional[str]) -> str:
     }.get(label or "", "⚪")
 
 
-def pet_card(pet: dict, show_actions: bool = False, client=None):
-    """Tampilkan hewan sebagai card.
+def urgency_badge(label: Optional[str]) -> str:
+    """HTML badge berwarna untuk label urgensi."""
+    bg, fg, icon = _BADGE_STYLE.get(label or "", ("#F1F5F9", "#64748B", "⚪"))
+    text = f"{icon} {escape(label)}" if label else "⚪ Not scored"
+    return (
+        f'<span class="pf-badge" style="background:{bg};color:{fg};">{text}</span>'
+    )
 
-    Bila show_actions=True, sertakan tombol "Donate" yang menulis ke session_state.
+
+def pet_card(
+    pet: dict,
+    show_actions: bool = False,
+    show_details: bool = False,
+    client=None,
+    key_prefix: str = "card",
+    rank: Optional[int] = None,
+    match_score: Optional[float] = None,
+    reason: Optional[str] = None,
+) -> None:
+    """Tampilkan hewan sebagai kartu visual.
+
+    * show_actions=True → tombol "Donate".
+    * show_details=True → tombol "Details" (mengisi `expanded_pet`).
+    * rank/match_score/reason → untuk halaman rekomendasi.
     """
-    st.subheader(f"{urgency_color(pet.get('urgency_label'))} {pet['name']}")
-    cols = st.columns([1, 2])
-    with cols[0]:
+    with st.container(border=True):
         if pet.get("photo_url"):
             render_photo(pet["photo_url"])
-    with cols[1]:
-        st.write(
-            f"**Species:** {pet['species']}"
-            + (f" · {pet.get('breed')}" if pet.get("breed") else "")
-        )
-        st.write(f"**Shelter:** {pet['shelter_name']}")
-        if pet.get("location"):
-            st.write(f"**Location:** {pet['location']}")
-
-        if pet.get("urgency_score") is not None:
-            st.write(f"**Urgency:** {pet['urgency_score']:.1f} ({pet.get('urgency_label')})")
-            if pet.get("is_indicative"):
-                st.caption("⚠️ Score indicative only (low confidence)")
         else:
-            st.caption("⚠️ Not yet scored")
+            st.markdown('<div class="pf-noimg">📷 No photo yet</div>', unsafe_allow_html=True)
 
-        if pet.get("emotional_appeal") is not None:
-            st.write(f"**Emotional appeal:** {pet['emotional_appeal']:.1f}")
+        # Judul + badge urgensi.
+        rank_html = f'<span class="pf-rank">#{rank}</span>' if rank else ""
+        st.markdown(
+            f'<div class="pf-card-head">'
+            f'<span class="pf-card-name">{rank_html}{escape(str(pet.get("name", "")))}</span>'
+            f"{urgency_badge(pet.get('urgency_label'))}"
+            f"</div>",
+            unsafe_allow_html=True,
+        )
 
-        if pet.get("confidence") is not None:
-            st.write(f"**Confidence:** {pet['confidence']:.2f}")
-
-        if pet.get("target_amount", 0) > 0:
-            pct = (pet.get("raised_amount", 0) / pet["target_amount"]) * 100
-            st.progress(
-                min(pct / 100, 1.0),
-                text=(
-                    f"RM {pet.get('raised_amount', 0):.2f} / "
-                    f"RM {pet['target_amount']:.2f} ({pct:.0f}%)"
-                ),
+        meta = " · ".join(
+            filter(None, [pet.get("species"), pet.get("breed"), pet.get("location")])
+        )
+        if meta:
+            st.markdown(f'<div class="pf-card-meta">{escape(meta)}</div>', unsafe_allow_html=True)
+        if pet.get("shelter_name"):
+            st.markdown(
+                f'<div class="pf-card-meta">🏠 {escape(str(pet["shelter_name"]))}</div>',
+                unsafe_allow_html=True,
             )
 
-        st.caption(
-            f"Story: {pet['story'][:200]}{'...' if len(pet['story']) > 200 else ''}"
-        )
+        # Chip statistik skor.
+        stats: list[tuple[str, str]] = []
+        if match_score is not None:
+            stats.append(("Match", f"{match_score:.2f}"))
+        if pet.get("urgency_score") is not None:
+            stats.append(("Urgency", f'{pet["urgency_score"]:.0f}'))
+        if pet.get("emotional_appeal") is not None:
+            stats.append(("Appeal", f'{pet["emotional_appeal"]:.0f}'))
+        if pet.get("confidence") is not None:
+            stats.append(("Confidence", f'{pet["confidence"]:.2f}'))
 
-        if show_actions and client is not None:
-            if st.button(f"💝 Donate to {pet['name']}", key=f"donate_{pet['id']}"):
-                st.session_state.selected_pet_id = pet["id"]
-                st.switch_page("pages/5_Donate.py")
+        if not stats:
+            # Belum diskor → tampilkan konteks agar kartu tetap informatif.
+            if pet.get("days_in_shelter") is not None:
+                stats.append(("Days in shelter", str(pet["days_in_shelter"])))
+            if pet.get("age_months") is not None:
+                months = int(pet["age_months"])
+                stats.append(
+                    ("Age", f"{months}mo" if months < 24 else f"{months // 12}yr")
+                )
+            if pet.get("medical_condition"):
+                stats.append(("Medical", str(pet["medical_condition"]).title()))
+
+        if stats:
+            st.markdown(
+                '<div class="pf-stats">'
+                + "".join(
+                    f'<div class="pf-stat"><span class="pf-stat-val">{v}</span>'
+                    f'<span class="pf-stat-lbl">{k}</span></div>'
+                    for k, v in stats
+                )
+                + "</div>",
+                unsafe_allow_html=True,
+            )
+
+        if pet.get("is_indicative"):
+            st.caption("⚠️ Score indicative only (low confidence)")
+
+        # Progres donasi.
+        if pet.get("target_amount", 0) > 0:
+            raised = pet.get("raised_amount", 0)
+            pct = raised / pet["target_amount"]
+            st.progress(
+                min(pct, 1.0),
+                text=f"RM {raised:.0f} of RM {pet['target_amount']:.0f}  ·  {pct*100:.0f}%",
+            )
+
+        # Kutipan cerita.
+        story = pet.get("story", "")
+        st.markdown(
+            f'<div class="pf-card-story">{escape(story[:180])}'
+            f'{"..." if len(story) > 180 else ""}</div>',
+            unsafe_allow_html=True,
+        )
+        if reason:
+            st.caption(f"💡 {reason}")
+
+        # Tombol aksi.
+        if show_actions or show_details:
+            n_btn = int(show_actions) + int(show_details)
+            cols = st.columns(n_btn)
+            i = 0
+            if show_actions:
+                with cols[i]:
+                    if st.button(
+                        "💝 Donate",
+                        key=f"{key_prefix}_donate_{pet['id']}",
+                        use_container_width=True,
+                        type="primary",
+                    ):
+                        st.session_state.selected_pet_id = pet["id"]
+                        st.switch_page("pages/5_Donate.py")
+                i += 1
+            if show_details:
+                with cols[i]:
+                    if st.button(
+                        "📋 Details",
+                        key=f"{key_prefix}_detail_{pet['id']}",
+                        use_container_width=True,
+                    ):
+                        st.session_state.selected_pet_id = pet["id"]
+                        st.session_state.expanded_pet = pet
+                        st.rerun()

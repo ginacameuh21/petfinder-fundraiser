@@ -81,6 +81,19 @@ async def lifespan(app: FastAPI):
         app.state.scoring_service = None
         app.state.models_loaded = False
 
+    # Isi skor untuk hewan yang belum dinilai (mis. hasil seed di DB fresh) agar
+    # katalog demo langsung menampilkan badge urgensi. Best-effort — kegagalan
+    # di sini tidak menghalangi startup.
+    if app.state.models_loaded and app.state.scoring_service is not None:
+        try:
+            from data.seed import backfill_scores
+
+            scored = backfill_scores(app.state.scoring_service)
+            if scored:
+                logger.info("Backfill skor: %s hewan dinilai", scored)
+        except Exception as e:  # noqa: BLE001 — jangan crash startup demi availability
+            logger.error("Backfill skor gagal: %s", e)
+
     yield
     logger.info("PawFund API shutting down")
 

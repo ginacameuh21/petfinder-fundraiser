@@ -12,14 +12,16 @@ import streamlit as st  # noqa: E402
 from api_client import APIError, get_client
 from components import (
     donor_selector,
-    render_photo,
+    inject_css,
+    pet_card,
+    section_title,
     show_api_error,
     simulation_banner,
-    urgency_color,
 )
 
 st.set_page_config(page_title="Donate · PawFund", page_icon="💝", layout="wide")
-st.title("💝 Make a Donation")
+inject_css()
+section_title("💝 Make a Donation")
 
 simulation_banner()
 
@@ -72,31 +74,9 @@ except APIError as e:
 # =========================================================================
 st.markdown("### Your selected pet")
 
-with st.container(border=True):
-    col1, col2 = st.columns([1, 2])
-    with col1:
-        if pet.get("photo_url"):
-            render_photo(pet["photo_url"])
-    with col2:
-        label = pet.get("urgency_label") or ""
-        st.markdown(f"#### {urgency_color(label)} {pet['name']}")
-        st.write(f"**Species:** {pet['species']} · **Shelter:** {pet['shelter_name']}")
-        st.write(
-            f"**Story:** {pet['story'][:300]}{'...' if len(pet['story']) > 300 else ''}"
-        )
-
-        if pet.get("urgency_score") is not None:
-            st.write(f"**Urgency:** {pet['urgency_score']:.1f} ({label})")
-
-        if pet.get("target_amount", 0) > 0:
-            pct = pet.get("raised_amount", 0) / pet["target_amount"]
-            st.progress(
-                min(pct, 1.0),
-                text=(
-                    f"RM {pet.get('raised_amount', 0):.2f} / "
-                    f"RM {pet['target_amount']:.2f} ({pct*100:.0f}%)"
-                ),
-            )
+card_col, _ = st.columns([1, 1])
+with card_col:
+    pet_card(pet, key_prefix="donate")
 
 # Check if pet is already funded
 if pet.get("status") == "funded":

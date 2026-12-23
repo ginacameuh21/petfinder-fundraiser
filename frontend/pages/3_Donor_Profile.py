@@ -10,10 +10,11 @@ sys.path.insert(0, str(Path(__file__).parent.parent))
 import streamlit as st  # noqa: E402
 
 from api_client import APIError, get_client
-from components import show_api_error, simulation_banner
+from components import inject_css, section_title, show_api_error, simulation_banner
 
 st.set_page_config(page_title="Donor Profile · PawFund", page_icon="👤", layout="wide")
-st.title("👤 Donor Profile")
+inject_css()
+section_title("👤 Donor Profile")
 
 simulation_banner()
 

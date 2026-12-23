@@ -20,7 +20,7 @@ def test_score_pet_returns_valid():
     """Score on real dummy image returns valid range."""
     svc = ScoringService.load(Path("models"))
     result = svc.score_pet(
-        image_path="data/uploads/milo.jpg",
+        image_path="data/uploads/milo_1.jpg",
         story="Milo is a friendly healthy cat looking for a loving home. " * 3,
         age_months=12,
         medical_condition="healthy",

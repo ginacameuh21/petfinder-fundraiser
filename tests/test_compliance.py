@@ -152,8 +152,9 @@ def test_no_live_petfinder_requests():
 def test_competition_data_not_tracked():
     """Data kompetisi mentah & DB lokal tidak boleh di-commit ke git.
 
-    Catatan: 5 gambar seed di `data/uploads/` (milo/bella/rocky/coco/shadow) sengaja
-    di-commit (di-whitelist di .gitignore) untuk demo, jadi tidak termasuk pelanggaran.
+    Catatan: 5 foto seed di `data/uploads/` (milo_1/bella_1/rocky_1/coco_1/shadow_1)
+    sengaja di-commit (di-whitelist di .gitignore) untuk demo, jadi tidak dianggap
+    pelanggaran.
     """
     tracked = _tracked_files()
     forbidden = [

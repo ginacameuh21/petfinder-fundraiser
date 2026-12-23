@@ -4,7 +4,9 @@ Jalankan setelah init_db:
     python data/seed.py
 
 Jika data sudah ada, script akan skip (tidak error UNIQUE).
-Skor ML sengaja dibiarkan NULL (akan diisi pada F2).
+`seed()` menyisipkan pets dengan skor ML NULL; skor diisi belakangan oleh
+`backfill_scores()` saat startup backend (setelah model dimuat) atau via
+endpoint re-score manual.
 """
 
 from __future__ import annotations
@@ -30,7 +32,7 @@ PETS = [
         gender="male",
         location="Kuala Lumpur",
         story="Milo was found near a busy road with a minor wound on his paw and needs care.",
-        photo_path="uploads/milo.jpg",
+        photo_path="uploads/milo_1.jpg",
         shelter_name="PawShelter KL",
         shelter_contact="03-1234 5678",
         medical_condition="injured",
@@ -45,7 +47,7 @@ PETS = [
         gender="female",
         location="Penang",
         story="Bella is a friendly and healthy dog who loves people and is ready for adoption.",
-        photo_path="uploads/bella.jpg",
+        photo_path="uploads/bella_1.jpg",
         shelter_name="Penang Strays",
         shelter_contact="04-8888 1111",
         medical_condition="healthy",
@@ -60,7 +62,7 @@ PETS = [
         gender="male",
         location="Johor Bahru",
         story="Rocky is in critical condition after an accident and urgently needs surgery.",
-        photo_path="uploads/rocky.jpg",
+        photo_path="uploads/rocky_1.jpg",
         shelter_name="JB Animal Rescue",
         shelter_contact="07-2222 3333",
         medical_condition="critical",
@@ -75,7 +77,7 @@ PETS = [
         gender="female",
         location="Selangor",
         story="Coco is a playful healthy kitten rescued from a drain and looking for a home.",
-        photo_path="uploads/coco.jpg",
+        photo_path="uploads/coco_1.jpg",
         shelter_name="PawShelter KL",
         shelter_contact="03-1234 5678",
         medical_condition="healthy",
@@ -90,7 +92,7 @@ PETS = [
         gender="unknown",
         location="Ipoh",
         story="Shadow the rabbit has an injured leg and requires ongoing veterinary treatment.",
-        photo_path="uploads/shadow.jpg",
+        photo_path="uploads/shadow_1.jpg",
         shelter_name="Ipoh Pet Haven",
         shelter_contact="05-7777 2222",
         medical_condition="injured",
@@ -144,6 +146,43 @@ def seed() -> None:
         print(f"Seed done — pets={pets_total}, donors={donors_total}")
     finally:
         db.close()
+
+
+def backfill_scores(scoring_service) -> int:
+    """Nilai hewan yang belum punya skor (dipakai saat startup DB fresh).
+
+    Tanpa ini, katalog demo hasil seed tampil tanpa badge urgensi di deploy
+    baru (DB kosong → seed → skor NULL). Best-effort: hewan yang gagal diskor
+    dilewati tanpa menghentikan proses. Mengembalikan jumlah hewan yang diskor.
+    """
+    from backend.config import settings
+    from backend.routers.pets import SCORE_VERSION
+
+    upload_dir = Path(settings.UPLOAD_DIR)
+    db = SessionLocal()
+    scored = 0
+    try:
+        pets = db.scalars(select(Pet).where(Pet.urgency_score.is_(None))).all()
+        for pet in pets:
+            try:
+                scores = scoring_service.score_pet(
+                    image_path=str(upload_dir / Path(pet.photo_path).name),
+                    story=pet.story,
+                    age_months=pet.age_months,
+                    medical_condition=pet.medical_condition,
+                    days_in_shelter=pet.days_in_shelter,
+                )
+            except Exception:  # noqa: BLE001 — satu foto rusak jangan gagalkan semua
+                continue
+            pet.urgency_score = scores["urgency_score"]
+            pet.emotional_appeal = scores["emotional_appeal"]
+            pet.confidence = scores["confidence"]
+            pet.score_version = SCORE_VERSION
+            scored += 1
+        db.commit()
+    finally:
+        db.close()
+    return scored
 
 
 if __name__ == "__main__":

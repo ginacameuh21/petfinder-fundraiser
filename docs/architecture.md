@@ -1,6 +1,6 @@
 # PawFund — Technical Architecture (Tahap 1)
 
-> **Versi dokumen:** 1.0 · **Status:** Fase Perencanaan
+> **Versi dokumen:** 1.1 · **Status:** Terimplementasi (F0–F7 selesai; deploy = Plan C)
 > Backend: **FastAPI** · Frontend: **Streamlit** · DB: **SQLite** · ML: **MobileNetV3 + TF-IDF/LogReg** (CPU-only)
 
 ---
@@ -8,7 +8,7 @@
 ## 1. Gambaran Arsitektur
 
 ```
-┌────────────────────────┐        HTTP/JSON        ┌──────────────────────────────┐
+┌────────────────────────┐  in-process (default)    ┌──────────────────────────────┐
 │  Streamlit (frontend/) │ ──────────────────────► │  FastAPI (backend/)          │
 │  - Halaman Shelter     │ ◄────────────────────── │  - Routers (pets, donors,    │
 │  - Halaman Donatur     │                         │    donations, recommend, btc)│
@@ -25,7 +25,10 @@
 ```
 
 **Prinsip:** Frontend tidak pernah memuat model ML; seluruh inferensi terjadi di proses backend
-(in-process, CPU). Streamlit hanya berbicara dengan FastAPI melalui HTTP.
+(in-process, CPU). **Mode default (Plan C):** Streamlit memanggil FastAPI **in-process** di dalam
+proses yang sama (backend dijalankan sebagai bagian dari app Streamlit) → cukup **satu platform**.
+**Mode opsional:** bila `PAWFUND_API_URL` diset, Streamlit berbicara dengan FastAPI via **HTTP**
+(dipakai untuk pengembangan lokal dengan backend terpisah). Lihat §11.
 
 ### 1.1 Tanggung Jawab Modul
 
@@ -410,7 +413,8 @@ POST /api/pets (multipart)
 - Text urgency: `models/text_urgency_cls.pkl` (220 KB)
 - Text tone: `models/text_tone_cls.pkl` (74 KB)
 - TF-IDF: `models/tfidf_vectorizer.pkl` (~1 MB)
-- Semua file di-ignore via `.gitignore` (regenerate via training scripts).
+- **4 file runtime model (~11 MB) di-commit ke git** agar app dapat ter-deploy tanpa training ulang
+  (perubahan F8-1). Dataset mentah (`data/raw/`) dan artefak besar lain tetap di-ignore via `.gitignore`.
 
 **Arsitektur model vision = classifier binary multi-head, satu backbone:**
 - **Head-1 (binary classifier, sigmoid 1 output):** `[healthy, at_risk]`.
@@ -724,12 +728,46 @@ Menjawab rubrik *Impact*: *"practical safeguards against bots or abuse"*.
 
 ---
 
-## 10. Static Files (penyajian foto)
+## 10. Penyajian Foto (mode deploy)
 
-- `UPLOAD_DIR` (default `data/uploads/`) di-*mount* ke FastAPI pada path **`/static/uploads/`**:
-  `app.mount("/static/uploads", StaticFiles(directory=UPLOAD_DIR), name="uploads")`.
-- `photo_url` pada response (`E-04`, dll.) = `f"{BASE_URL}/static/uploads/{filename}"`
-  (atau relatif `"/static/uploads/{filename}"`).
-- Streamlit menggunakan `photo_url` langsung untuk menampilkan gambar via `st.image(...)`.
-- **Alternatif** (bila mount statis tidak diinginkan): endpoint `GET /api/pets/{id}/photo`
-  yang mengembalikan file. Untuk MVP dipilih **mount statis** (lebih sederhana).
+Di mode **Plan C** (satu app Streamlit), frontend membaca **file foto lokal** dari `data/uploads/`
+secara langsung:
+
+- Helper `frontend/components.py` menyediakan `photo_source()` + `render_photo()` yang membaca
+  foto dari disk lokal (`data/uploads/`) — **bukan** lewat HTTP static.
+- Lima halaman `frontend/pages/*` memanggil `render_photo(photo_path)` (sebelumnya `photo_url_full`).
+
+Backend **tetap** menyediakan `photo_url` (relatif `"/static/uploads/{filename}"`) dan meng-*mount*
+`UPLOAD_DIR` (default `data/uploads/`) ke `/static/uploads/`:
+
+```python
+app.mount("/static/uploads", StaticFiles(directory=UPLOAD_DIR), name="uploads")
+```
+
+Mount ini dipertahankan untuk **kompatibilitas mode HTTP opsional** (`PAWFUND_API_URL` diset) dan
+untuk field `photo_url` pada response API (`E-04`, dll.).
+
+---
+
+## 11. Keputusan Deployment (Plan C)
+
+**Keputusan:** deploy sebagai **satu app Streamlit** (`frontend/app.py`) di **Streamlit Community
+Cloud**, dengan **FastAPI berjalan in-process** di dalam proses Streamlit. Rencana Docker &
+Hugging Face Spaces **dibatalkan**.
+
+**Alasan:**
+1. **Kebijakan HF Spaces 2026** — Docker & Gradio mewajibkan tier **PRO**; hanya **Static** yang
+   gratis, dan Static tidak dapat menjalankan Python/backend.
+2. **Satu platform, biaya $0** — serverless free tier Streamlit; tidak ada server kedua yang dibayar.
+3. **Kesederhanaan** — tidak ada orkestrasi reverse-proxy/CORS antar-host.
+
+**Konsekuensi teknis:**
+- `frontend/api_client.py` mendeteksi mode otomatis: ada `PAWFUND_API_URL` → **HTTP**; kosong →
+  **in-process** (memakai `TestClient`), dengan resolusi konfigurasi lazy.
+- Saat `PAWFUND_INPROCESS=1`, `IPBlockMiddleware` dinonaktifkan (tidak ada klien IP nyata).
+- Gotcha Streamlit (jangan diregresi): (a) `st.set_page_config` adalah perintah Streamlit pertama
+  di setiap halaman; (b) jangan menyentuh `st.secrets` saat modul di-import (pakai
+  `load_if_toml_exists()`); (c) `frontend/api_client.py` wajib menambahkan repo root ke `sys.path`
+  agar Streamlit Cloud tidak gagal `ModuleNotFoundError: backend`.
+
+Detail operasional: `docs/deploy.md` · Kendala & riwayat: `docs/HANDOFF.md`.

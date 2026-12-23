@@ -2,8 +2,8 @@
 
 > **Proyek:** Micro-Donation Matching Engine untuk hackathon *PetFinder.my — AI Fur Good*
 > **Nama produk:** PawFund
-> **Versi dokumen:** 1.0
-> **Status:** Fase Perencanaan (belum menulis kode)
+> **Versi dokumen:** 1.1
+> **Status:** Terimplementasi (F0–F7 selesai; deploy = Plan C — satu app Streamlit)
 
 ---
 

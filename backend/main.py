@@ -66,6 +66,17 @@ async def lifespan(app: FastAPI):
     except Exception as e:  # noqa: BLE001 — jangan crash startup demi availability
         logger.error("DB init/seed gagal: %s", e)
 
+    # Perbaiki path foto yang sudah usang (DB dari deploy lama masih memakai nama
+    # file lama) agar foto hewan tetap tampil di katalog.
+    try:
+        from data.seed import repair_photo_paths
+
+        fixed = repair_photo_paths()
+        if fixed:
+            logger.info("Perbaikan path foto: %s hewan diperbarui", fixed)
+    except Exception as e:  # noqa: BLE001
+        logger.error("Perbaikan path foto gagal: %s", e)
+
     # Muat model ML (vision + text) sekali → singleton di app.state.
     # Bila artefak hilang, app tetap start (routes akan return MODEL_UNAVAILABLE).
     try:
@@ -93,6 +104,27 @@ async def lifespan(app: FastAPI):
                 logger.info("Backfill skor: %s hewan dinilai", scored)
         except Exception as e:  # noqa: BLE001 — jangan crash startup demi availability
             logger.error("Backfill skor gagal: %s", e)
+
+    # Diagnostik ringkas: bantu lacak bila foto/model tak ikut ter-deploy.
+    try:
+        upload_dir = Path(settings.UPLOAD_DIR)
+        photos = (
+            sorted(p.name for p in upload_dir.iterdir() if p.suffix.lower() == ".jpg")
+            if upload_dir.is_dir()
+            else []
+        )
+        model_dir = Path(settings.MODEL_DIR)
+        logger.info(
+            "Diag: cwd=%s upload_dir=%s ada=%s foto=%s models_dir=%s models_loaded=%s",
+            Path.cwd(),
+            upload_dir.resolve(),
+            upload_dir.is_dir(),
+            photos,
+            model_dir.is_dir(),
+            app.state.models_loaded,
+        )
+    except Exception:  # noqa: BLE001
+        pass
 
     yield
     logger.info("PawFund API shutting down")

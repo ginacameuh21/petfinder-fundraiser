@@ -26,7 +26,10 @@ _CUSTOM_CSS = """
 html, body, [class*="css"] {
   font-family: 'Segoe UI', 'Inter', system-ui, -apple-system, sans-serif;
 }
-.block-container { padding-top: 2.4rem; padding-bottom: 3rem; max-width: 1200px; }
+.block-container {
+  padding-top: 2.4rem; padding-bottom: 3rem;
+  max-width: 1400px; margin-left: auto; margin-right: auto;
+}
 
 /* ---------------- Sidebar ---------------- */
 [data-testid="stSidebar"] {
@@ -114,15 +117,16 @@ div[data-testid="stVerticalBlockBorderWrapper"]:hover {
 }
 
 /* ---------------- Stat chips ---------------- */
-.pf-stats { display: flex; gap: 10px; margin: 10px 0 2px; }
+.pf-stats { display: flex; gap: 8px; margin: 10px 0 2px; }
 .pf-stat {
-  flex: 1; background: #FFF8F1; border-radius: 12px; padding: 8px 10px;
+  flex: 1; min-width: 0; background: #FFF8F1; border-radius: 12px; padding: 8px 6px;
   text-align: center; border: 1px solid rgba(232,163,61,0.20);
 }
-.pf-stat-val { display: block; font-size: 1.25rem; font-weight: 800; color: #E8590C; }
+.pf-stat-val { display: block; font-size: 1.15rem; font-weight: 800; color: #E8590C; }
 .pf-stat-lbl {
-  display: block; font-size: 0.68rem; text-transform: uppercase;
-  letter-spacing: .5px; color: #8A7A66;
+  display: block; font-size: 0.66rem; text-transform: uppercase;
+  letter-spacing: .3px; color: #8A7A66; white-space: nowrap;
+  overflow: hidden; text-overflow: ellipsis;
 }
 
 /* ---------------- Buttons ---------------- */
@@ -207,6 +211,17 @@ def photo_source(photo_url: str) -> Optional[Union[bytes, str]]:
 
     filename = photo_url.rstrip("/").split("/")[-1]
     path = _UPLOAD_DIR / filename
+    if not path.is_file():
+        # Fallback: nama file di DB mungkin berbeda versi (mis. `milo.jpg` vs
+        # `milo_1.jpg`). Cari kandidat dengan *stem* yang sama.
+        stem = Path(filename).stem.split("_")[0]
+        candidates = sorted(
+            p
+            for p in _UPLOAD_DIR.glob(f"{stem}*")
+            if p.is_file() and p.suffix.lower() in {".jpg", ".jpeg", ".png", ".webp"}
+        )
+        if candidates:
+            path = candidates[0]
     if path.is_file():
         return path.read_bytes()
 
@@ -219,10 +234,14 @@ def photo_source(photo_url: str) -> Optional[Union[bytes, str]]:
 
 
 def render_photo(photo_url: str) -> None:
-    """Render foto pet; tidak menampilkan apa pun bila sumber gambar tak ada."""
+    """Render foto pet; tampilkan placeholder bila file tak ditemukan."""
     src = photo_source(photo_url)
     if src is not None:
         st.image(src, use_container_width=True)
+    else:
+        st.markdown(
+            '<div class="pf-noimg">📷 Photo coming soon</div>', unsafe_allow_html=True
+        )
 
 
 def donor_selector(client):

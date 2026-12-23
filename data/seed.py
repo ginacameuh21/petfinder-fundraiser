@@ -185,5 +185,48 @@ def backfill_scores(scoring_service) -> int:
     return scored
 
 
+def repair_photo_paths() -> int:
+    """Perbaiki `photo_path` yang menunjuk file tak ada (mis. DB lama hasil deploy
+    sebelumnya yang masih memakai nama file lama seperti `milo.jpg`, padahal file
+    yang ada sekarang `milo_1.jpg`). Pencocokan dilakukan lewat *stem* (bagian
+    sebelum `_`), lalu `photo_path` diperbarui. Best-effort & idempotent.
+
+    Mengembalikan jumlah baris yang diperbaiki.
+    """
+    from backend.config import settings
+
+    upload_dir = Path(settings.UPLOAD_DIR)
+    if not upload_dir.is_dir():
+        return 0
+
+    db = SessionLocal()
+    fixed = 0
+    try:
+        for pet in db.scalars(select(Pet)).all():
+            if not pet.photo_path:
+                continue
+            filename = Path(pet.photo_path).name
+            if (upload_dir / filename).is_file():
+                continue
+
+            stem = Path(filename).stem.split("_")[0]
+            candidates = sorted(
+                p.name
+                for p in upload_dir.iterdir()
+                if p.is_file()
+                and p.name != ".gitkeep"
+                and p.name.rsplit(".", 1)[0].split("_")[0] == stem
+            )
+            if candidates:
+                pet.photo_path = f"uploads/{candidates[0]}"
+                fixed += 1
+        if fixed:
+            db.commit()
+            print(f"Repaired photo_path for {fixed} pet(s).")
+    finally:
+        db.close()
+    return fixed
+
+
 if __name__ == "__main__":
     seed()

@@ -165,7 +165,7 @@ Full breakdown: [`docs/spec.md`](docs/spec.md) §6 · Cost model: [`docs/cost.md
 
 | Deliverable | Status |
 |-------------|--------|
-| Live working system | Streamlit Community Cloud (`frontend/app.py`) |
+| Live working system | https://petfinder-fundraiser-8tybuumjsjhwnj6tneump5.streamlit.app/ (Streamlit Community Cloud) |
 | Reproducible Kaggle notebook | [`notebooks/pawfund_kaggle.ipynb`](notebooks/pawfund_kaggle.ipynb) |
 | Project writeup (≤1,500 words) | [`docs/writeup.md`](docs/writeup.md) |
 | Demo video (≤3 min) | Script: [`docs/demo_video_script.md`](docs/demo_video_script.md) |

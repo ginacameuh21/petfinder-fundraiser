@@ -138,7 +138,7 @@ inference. That is the core viability claim: *the model is cheap enough to be fr
 
 ## Links
 
-- **Live system:** https://USERNAME-petfinder-fundraiser.streamlit.app *(placeholder — replace)*
+- **Live system:** https://petfinder-fundraiser-8tybuumjsjhwnj6tneump5.streamlit.app/ (catalog: `/Catalog`)
 - **GitHub repository:** https://github.com/ginacameuh21/petfinder-fundraiser
 - **Kaggle Notebook:** `notebooks/pawfund_kaggle.ipynb` (public, runs end-to-end)
 - **Demo video (≤3 min):** https://youtu.be/VIDEO_ID *(placeholder — replace)*

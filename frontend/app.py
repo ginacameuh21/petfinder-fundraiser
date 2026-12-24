@@ -88,3 +88,4 @@ with col3:
 
 st.markdown("---")
 st.caption("Built for PetFinder.my — AI Fur Good hackathon. All payments are simulated.")
+st.caption("Build marker: auth-routes-v2 · 2026.12.24")

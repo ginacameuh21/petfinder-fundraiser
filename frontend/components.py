@@ -88,7 +88,7 @@ html, body, [class*="css"] {
   max-width: none !important;
   object-fit: cover !important;
   border-radius: 0 !important;
-  filter: blur(1px) brightness(0.86) saturate(1.05);
+  filter: brightness(0.88) saturate(1.05);
   transform: scale(1.06);
 }
 /* Tombol fullscreen pada foto latar tidak perlu (foto dekoratif). */

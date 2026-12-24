@@ -99,8 +99,11 @@ Semua timestamp = teks ISO-8601 UTC. Foreign key diaktifkan (`PRAGMA foreign_key
 | `id` | INTEGER | PK AUTOINCREMENT | ID transaksi |
 | `pet_id` | INTEGER | NOT NULL, FK → pets(id) ON DELETE RESTRICT | |
 | `donor_id` | INTEGER | NOT NULL, FK → donors(id) ON DELETE RESTRICT | |
-| `amount` | REAL | NOT NULL, CHECK > 0 | Nominal (RM) |
-| `currency` | TEXT | CHECK IN ('MYR','BTC_SIM') DEFAULT 'MYR' | |
+| `amount` | REAL | NOT NULL, CHECK > 0 | Nominal **basis MYR** (hasil konversi bila donatur memakai mata uang asing) |
+| `currency` | TEXT | CHECK IN ('MYR','BTC_SIM') DEFAULT 'MYR' | Selalu basis MYR (wallet) atau `BTC_SIM`; nilai asli ada di `original_currency` |
+| `original_currency` | TEXT | NULL | Mata uang yang diisi donatur (ISO 4217). `MYR` bila donasi memang RM |
+| `original_amount` | REAL | NULL | Nominal asli dalam `original_currency` |
+| `fx_rate` | REAL | NULL | Kurs berlaku **saat donasi dibuat**: MYR per 1 unit `original_currency` |
 | `payment_method` | TEXT | CHECK IN ('wallet','btc_sim') DEFAULT 'wallet' | |
 | `btc_address` | TEXT | NULL | Alamat BTC dummy (jika btc_sim) |
 | `tx_hash` | TEXT | NULL, UNIQUE | Hash dummy (idempotency key) |
@@ -112,6 +115,10 @@ Semua timestamp = teks ISO-8601 UTC. Foreign key diaktifkan (`PRAGMA foreign_key
 
 **Batasan bisnis (ditegakkan di service layer):**
 - Micro-donation: `1.00 <= amount <= 5.00` untuk `payment_method='wallet'`.
+- Donasi multi-mata-uang: `amount`/`currency` yang tersimpan **selalu basis MYR** agar
+  ledger & progres konsisten. Bila donatur memilih mata uang asing, nilainya
+  dikonversi memakai kurs yang berlaku **saat donasi dibuat** (`fx_rate`); nominal
+  asli disimpan di `original_currency`/`original_amount` untuk jejak audit.
 - `raised_amount` (pets) dihitung ulang = `SUM(amount)` untuk donasi berstatus final
   (`confirmed`, `held`, `released`) sesuai mode.
 
@@ -267,10 +274,13 @@ validasi rentang dilakukan di Pydantic/service.
 ### E-09 · `POST /api/donations`
 - **Request body:**
 ```json
-{ "pet_id": 12, "donor_id": 3, "amount": 5.0,
+{ "pet_id": 12, "donor_id": 3, "amount": 5.0, "currency": "MYR",
   "payment_method": "wallet", "note": "semoga cepat sembuh" }
 ```
-- **Aturan:** `amount ∈ [1.0, 5.0]` untuk `wallet`; `currency` diturunkan dari `payment_method`.
+- **Aturan:** `amount` dievaluasi dalam `currency` donatur (default `MYR`), lalu
+  dikonversi ke MYR memakai kurs saat donasi dibuat. Rentang `1.00 <= amount <= 5.00`
+  (wallet) berlaku pada **nilai MYR setelah konversi**. `currency` yang tak dikenal →
+  `422 UNSUPPORTED_CURRENCY`.
 - **Response 201:** `status` = **state akhir** setelah `LedgerService.on_donation_created()` dipanggil
   (sinkron di dalam handler):
   - jika `ESCROW_MODE=true` → `"held"` (auto-transisi `confirmed → held` sudah terjadi sebelum response dibentuk)
@@ -279,12 +289,13 @@ validasi rentang dilakukan di Pydantic/service.
 ```json
 { "id": 101, "pet_id": 12, "donor_id": 3, "amount": 5.0, "currency": "MYR",
   "payment_method": "wallet", "status": "held", "escrow_mode": true,
+  "original_currency": "MYR", "original_amount": 5.0, "fx_rate": 1.0,
   "is_simulated": true, "created_at": "..." }
 ```
 - **Catatan:** transisi berjalan **sinkron**; tidak ada auto-transition async, sehingga state akhir
   sudah final saat response dibuat (tidak ada race condition). Client tidak perlu polling untuk `held`.
-- **Errors:** `404` `PET_NOT_FOUND` / `DONOR_NOT_FOUND`; `422` `AMOUNT_OUT_OF_RANGE`;
-  `409` `PET_ALREADY_FUNDED`; `429` `RATE_LIMITED`.
+- **Errors:** `404` `PET_NOT_FOUND` / `DONOR_NOT_FOUND`; `422` `AMOUNT_OUT_OF_RANGE` /
+  `UNSUPPORTED_CURRENCY`; `409` `PET_ALREADY_FUNDED`; `429` `RATE_LIMITED`.
 
 ---
 
@@ -319,13 +330,19 @@ validasi rentang dilakukan di Pydantic/service.
 ---
 
 ### E-14 · `POST /api/btc/deposit` (opsional, gate `ENABLE_SIMULATION`)
-- **Request body:** `{ "donor_id": 3, "pet_id": 12, "amount_rm": 5.0 }`
+- **Request body:** `{ "donor_id": 3, "pet_id": 12, "amount_rm": 5.0, "currency": "MYR" }`
+- **Aturan:** meski bernama `amount_rm`, bila `currency` bukan `MYR` nilainya dinyatakan
+  dalam mata uang tersebut lalu dikonversi ke MYR memakai kurs saat donasi dibuat.
+  Rentang `1.00 <= amount_rm <= 100.00` berlaku pada **nilai MYR setelah konversi**.
 - **Response 201:**
 ```json
 { "tx_hash": "sim_5f3a1c…", "btc_address": "bc1q-sim-xxxx",
-  "amount_rm": 5.0, "amount_btc_sim": 0.000021, "status": "pending", "is_simulated": true }
+  "amount_rm": 5.0, "amount_btc_sim": 0.000021,
+  "original_currency": "MYR", "original_amount": 5.0, "fx_rate": 1.0,
+  "status": "pending", "is_simulated": true }
 ```
-- **Errors:** `403` `SIMULATION_DISABLED`; `404` `PET_NOT_FOUND`; `422` validasi gagal; `429` `RATE_LIMITED`.
+- **Errors:** `403` `SIMULATION_DISABLED`; `404` `PET_NOT_FOUND`; `422` validasi gagal /
+  `UNSUPPORTED_CURRENCY`; `429` `RATE_LIMITED`.
 
 ---
 

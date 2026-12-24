@@ -144,6 +144,12 @@ class Donation(Base):
     currency: Mapped[str] = mapped_column(
         Text, nullable=False, default="MYR", server_default="MYR"
     )
+    # Donasi multi-mata-uang: `amount`/`currency` selalu basis MYR (agar ledger &
+    # progress tetap konsisten). Nominal asli yang diisi donatur + kurs yang
+    # berlaku SAAT donasi dibuat disimpan di kolom berikut (NULL untuk MYR).
+    original_currency: Mapped[str | None] = mapped_column(Text, nullable=True)
+    original_amount: Mapped[float | None] = mapped_column(REAL, nullable=True)
+    fx_rate: Mapped[float | None] = mapped_column(REAL, nullable=True)
     payment_method: Mapped[str] = mapped_column(
         Text, nullable=False, default="wallet", server_default="wallet"
     )

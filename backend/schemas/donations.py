@@ -12,18 +12,16 @@ class DonationCreate(BaseModel):
     donor_id: int
     payment_method: Literal["wallet", "btc_sim"] = "wallet"
     amount: float
+    currency: str = "MYR"  # mata uang yang diisi donatur; dikonversi ke MYR di server
     note: Optional[str] = None
 
     @field_validator("amount")
     @classmethod
     def _validate_amount(cls, v: float, info) -> float:
-        """Wallet: amount ∈ [1.0, 5.0] (architecture §3, E-09)."""
+        """Nominal harus > 0. Rentang RM (wallet: RM1–RM5) dicek SETELAH konversi
+        ke MYR di router, karena `amount` di sini masih dalam mata uang donatur."""
         if v <= 0:
             raise ValueError("amount harus > 0.")
-        if info.data.get("payment_method", "wallet") == "wallet" and not (
-            1.0 <= v <= 5.0
-        ):
-            raise ValueError("AMOUNT_OUT_OF_RANGE: nominal wallet harus antara RM1 dan RM5.")
         return v
 
 
@@ -31,7 +29,7 @@ class DonationResponse(BaseModel):
     id: int
     pet_id: int
     donor_id: int
-    amount: float
+    amount: float  # selalu basis MYR
     currency: str
     payment_method: str
     status: str
@@ -42,6 +40,10 @@ class DonationResponse(BaseModel):
     updated_at: Optional[str] = None
     tx_hash: Optional[str] = None
     btc_address: Optional[str] = None
+    # Donasi multi-mata-uang: nominal asli + kurs saat donasi dibuat (NULL bila MYR).
+    original_currency: Optional[str] = None
+    original_amount: Optional[float] = None
+    fx_rate: Optional[float] = None
 
 
 class DonationListResponse(BaseModel):

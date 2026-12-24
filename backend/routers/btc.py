@@ -22,7 +22,10 @@ router = APIRouter(prefix="/api/btc", tags=["btc-simulation"])
 class BTCDepositRequest(BaseModel):
     donor_id: int = Field(..., gt=0)
     pet_id: int = Field(..., gt=0)
-    amount_rm: float = Field(..., ge=1.0, le=100.0)
+    # `amount_rm` = nominal yang diisi donatur. Bila `currency` bukan "MYR", nilainya
+    # dinyatakan dalam mata uang tersebut dan dikonversi ke MYR di service.
+    amount_rm: float = Field(..., gt=0)
+    currency: str = "MYR"
 
 
 @router.post("/deposit", status_code=201)
@@ -35,7 +38,8 @@ def btc_deposit(
         db=db,
         donor_id=body.donor_id,
         pet_id=body.pet_id,
-        amount_rm=body.amount_rm,
+        amount=body.amount_rm,
+        currency=body.currency,
     )
 
 

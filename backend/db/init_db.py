@@ -37,6 +37,21 @@ def _ensure_columns() -> None:
         if cols and "password_hash" not in cols:
             conn.exec_driver_sql("ALTER TABLE donors ADD COLUMN password_hash TEXT")
 
+        # Donasi multi-mata-uang: kolom nominal asli + kurs saat donasi dibuat.
+        donation_cols = {
+            row[1]
+            for row in conn.exec_driver_sql("PRAGMA table_info(donations)").fetchall()
+        }
+        for column, ddl in (
+            ("original_currency", "TEXT"),
+            ("original_amount", "REAL"),
+            ("fx_rate", "REAL"),
+        ):
+            if donation_cols and column not in donation_cols:
+                conn.exec_driver_sql(
+                    f"ALTER TABLE donations ADD COLUMN {column} {ddl}"
+                )
+
 
 def init_db() -> None:
     Path(db_path()).parent.mkdir(parents=True, exist_ok=True)

@@ -222,13 +222,21 @@ async def rate_limit_exceeded_handler(request: Request, exc: RateLimitExceeded):
 
 
 # --- Router registry ---
-from backend.routers import btc, donations, donors, pets, recommendations  # noqa: E402
+from backend.routers import (  # noqa: E402
+    btc,
+    donations,
+    donors,
+    fx,
+    pets,
+    recommendations,
+)
 
 app.include_router(pets.router)
 app.include_router(donors.router)
 app.include_router(recommendations.router)
 app.include_router(donations.router)
 app.include_router(btc.router)  # E-14..E-16 (BTC simulation)
+app.include_router(fx.router)  # kurs mata uang (donasi multi-currency)
 
 
 @app.get("/", tags=["health"])

@@ -16,6 +16,7 @@ from backend.schemas.donations import (
     DonationListResponse,
     DonationResponse,
 )
+from backend.services.fx import convert_to_myr
 from backend.services.ledger import (
     on_donation_created,
     refund_donation,
@@ -44,6 +45,9 @@ def _donation_to_response(donation: Donation) -> DonationResponse:
         updated_at=donation.updated_at,
         tx_hash=donation.tx_hash,
         btc_address=donation.btc_address,
+        original_currency=donation.original_currency,
+        original_amount=donation.original_amount,
+        fx_rate=donation.fx_rate,
     )
 
 
@@ -57,6 +61,14 @@ def create_donation(
     if payload.payment_method == "btc_sim":
         # BTC punya endpoint khusus (E-14) — hindari jalur duplikat.
         raise HTTPException(status_code=400, detail="BTC_DONATIONS_USE_E14")
+
+    # Donasi bisa diisi dalam mata uang asing → konversi ke MYR memakai kurs yang
+    # berlaku SAAT INI; `amount`/`currency` di DB selalu basis MYR agar ledger dan
+    # progres donasi tetap konsisten.
+    fx = convert_to_myr(payload.amount, payload.currency)
+    amount_myr = fx["amount_myr"]
+    if not (1.0 <= amount_myr <= 5.0):
+        raise HTTPException(status_code=422, detail="AMOUNT_OUT_OF_RANGE")
 
     pet = db.query(Pet).filter(Pet.id == payload.pet_id).first()
     if pet is None:
@@ -72,13 +84,16 @@ def create_donation(
     donation = Donation(
         pet_id=payload.pet_id,
         donor_id=payload.donor_id,
-        amount=payload.amount,
+        amount=amount_myr,
         currency="MYR",  # wallet → MYR
         payment_method="wallet",
         status="pending",  # transisi terjadi di on_donation_created
         is_simulated=1,
         note=payload.note,
         created_at=datetime.now(timezone.utc).isoformat(),
+        original_currency=fx["original_currency"],
+        original_amount=fx["original_amount"],
+        fx_rate=fx["fx_rate"],
     )
     db.add(donation)
     db.flush()  # dapatkan donation.id

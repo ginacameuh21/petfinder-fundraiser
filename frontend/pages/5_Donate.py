@@ -94,12 +94,27 @@ with card_col:
 with form_col:
     st.markdown("### Donation details")
 
+    # --- Kurs mata uang (donasi multi-currency) ---
+    # Kurs diambil dari backend (server) pada saat halaman dimuat; nominal RM final
+    # dihitung ulang di server memakai kurs yang berlaku SAAT donasi dikirim.
+    try:
+        fx = client.get_fx_rates()
+        currencies = dict(fx.get("currencies") or {"MYR": 1.0})
+        fx_live = bool(fx.get("is_live"))
+        fx_fetched = fx.get("fetched_at")
+    except APIError:
+        currencies, fx_live, fx_fetched = {"MYR": 1.0}, False, None
+    currencies.setdefault("MYR", 1.0)
+
     payment_method = st.selectbox(
         "Payment method",
         options=["wallet", "btc_sim"],
         index=0,
         help="wallet = simulated MYR transfer; btc_sim = simulated Bitcoin (no real BTC)",
     )
+
+    # Rentang donasi dalam RM (wallet micro-donation: RM1–RM5; btc_sim: RM1–RM100).
+    myr_min, myr_max = (1.0, 5.0) if payment_method == "wallet" else (1.0, 100.0)
 
     if payment_method == "btc_sim":
         st.warning(
@@ -110,26 +125,46 @@ with form_col:
         )
         st.info("BTC donations support RM1–RM100 (larger than wallet's RM1–RM5).")
 
+    # Pilih mata uang asli donasi. Donasi dalam mata uang asing dikonversi ke MYR
+    # memakai kurs yang berlaku saat donasi dikirim, lalu disimpan basis RM.
+    currency_options = ["MYR"] + sorted(c for c in currencies if c != "MYR")
+    currency = st.selectbox(
+        "Currency",
+        options=currency_options,
+        index=0,
+        help="Donate in your local currency — converted to MYR at the live rate on submit.",
+    )
+    rate = float(currencies.get(currency) or 1.0)  # MYR per 1 unit `currency`
+
+    # Nominal dalam mata uang terpilih, setara rentang RM di atas.
+    min_amt = round(myr_min / rate, 2)
+    max_amt = round(myr_max / rate, 2)
+    if max_amt <= min_amt:
+        max_amt = min_amt
+    default_amt = max_amt
+    step = round((max_amt - min_amt) / 10, 2) or 0.01
+
     with st.form("donation_form", clear_on_submit=False):
-        if payment_method == "wallet":
-            amount = st.number_input(
-                "Donation amount (RM)",
-                min_value=1.0,
-                max_value=5.0,
-                value=5.0,
-                step=1.0,
-                help="Micro-donation: RM1 to RM5 per transaction (spec §B3)",
-            )
+        amount = st.number_input(
+            f"Donation amount ({currency})",
+            min_value=min_amt,
+            max_value=max_amt,
+            value=default_amt,
+            step=step,
+            key=f"pf_amount_{payment_method}_{currency}",
+            help=f"Micro-donation: RM{myr_min:.0f} to RM{myr_max:.0f} per transaction.",
+        )
+
+        amount_myr = round(amount * rate, 2)
+        if currency == "MYR":
+            st.caption(f"Amount: **RM {amount_myr:.2f}**")
         else:
-            amount = st.number_input(
-                "BTC donation amount (RM equivalent)",
-                min_value=1.0,
-                max_value=100.0,
-                value=5.0,
-                step=1.0,
-                key="btc_amount",
+            src = "live rate" if fx_live else "indicative rate"
+            st.caption(
+                f"≈ **RM {amount_myr:.2f}** · 1 {currency} = {rate:.4f} MYR ({src})"
             )
-            st.caption(f"≈ {amount / 300000:.8f} BTC (at fixed rate RM300,000/BTC)")
+        if payment_method == "btc_sim":
+            st.caption(f"≈ {amount_myr / 300000:.8f} BTC (at fixed rate RM300,000/BTC)")
 
         note = st.text_area(
             "Personal message (optional)",
@@ -159,12 +194,18 @@ if submit and payment_method == "btc_sim":
                 donor_id=donor_id,
                 pet_id=selected_pet_id,
                 amount_rm=amount,
+                currency=currency,
             )
         st.session_state.last_btc_tx = result
         st.success("✅ **BTC deposit created!**")
         st.balloons()
     except APIError as e:
-        show_api_error(e)
+        if e.code == "AMOUNT_OUT_OF_RANGE":
+            st.error(f"Amount must be between RM{myr_min:.0f} and RM{myr_max:.0f}.")
+        elif e.code == "UNSUPPORTED_CURRENCY":
+            st.error("That currency is not supported. Please pick another one.")
+        else:
+            show_api_error(e)
 
 # =========================================================================
 # Handle submission — wallet branch (E-09)
@@ -177,6 +218,7 @@ elif submit:
                 donor_id=donor_id,
                 amount=amount,
                 payment_method=payment_method,
+                currency=currency,
                 note=note.strip() if note else None,
             )
 
@@ -186,11 +228,19 @@ elif submit:
 
         col1, col2, col3 = st.columns(3)
         with col1:
-            st.metric("Amount", f"RM {donation['amount']:.2f}")
+            st.metric("Amount (MYR)", f"RM {donation['amount']:.2f}")
         with col2:
             st.metric("Status", donation["status"].upper())
         with col3:
             st.metric("Transaction ID", donation["id"])
+
+        orig_cur = donation.get("original_currency")
+        if orig_cur and orig_cur != "MYR" and donation.get("original_amount") is not None:
+            st.caption(
+                f"You donated **{donation['original_amount']:.2f} {orig_cur}** "
+                f"· converted at 1 {orig_cur} = {donation['fx_rate']:.4f} MYR "
+                f"· **RM {donation['amount']:.2f}** credited."
+            )
 
         # Escrow explanation based on status
         if donation["status"] == "held":
@@ -234,7 +284,9 @@ elif submit:
         if e.code == "PET_ALREADY_FUNDED":
             st.error("🎉 This pet was just fully funded! Try another pet.")
         elif e.code == "AMOUNT_OUT_OF_RANGE":
-            st.error("Amount must be between RM1 and RM5.")
+            st.error(f"Amount must be between RM{myr_min:.0f} and RM{myr_max:.0f}.")
+        elif e.code == "UNSUPPORTED_CURRENCY":
+            st.error("That currency is not supported. Please pick another one.")
         else:
             show_api_error(e)
     except Exception as e:
@@ -247,9 +299,17 @@ last_btc = st.session_state.get("last_btc_tx")
 if last_btc and last_btc.get("status") == "pending":
     with st.container(border=True):
         st.markdown("#### 🪙 BTC transaction (simulated)")
+        orig_cur = last_btc.get("original_currency")
+        orig_line = ""
+        if orig_cur and orig_cur != "MYR" and last_btc.get("original_amount") is not None:
+            orig_line = (
+                f"- Original: {last_btc['original_amount']:.2f} {orig_cur} "
+                f"(1 {orig_cur} = {last_btc['fx_rate']:.4f} MYR)\n"
+            )
         st.markdown(
             f"- Transaction hash: `{last_btc['tx_hash']}`\n"
             f"- BTC address (dummy): `{last_btc['btc_address']}`\n"
+            f"{orig_line}"
             f"- Amount: RM {last_btc['amount_rm']:.2f} ≈ "
             f"{last_btc['amount_btc_sim']:.8f} BTC\n"
             f"- Status: **{last_btc['status'].upper()}**"

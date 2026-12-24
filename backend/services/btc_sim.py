@@ -15,6 +15,7 @@ from sqlalchemy.orm import Session
 
 from backend.config import settings
 from backend.db.models import Donation, Donor, Pet
+from backend.services.fx import convert_to_myr
 
 logger = logging.getLogger(__name__)
 
@@ -43,14 +44,18 @@ def convert_rm_to_btc_sim(amount_rm: float) -> float:
     return round(amount_rm / rate, 10)
 
 
-def create_btc_deposit(db: Session, donor_id: int, pet_id: int, amount_rm: float) -> dict:
+def create_btc_deposit(
+    db: Session, donor_id: int, pet_id: int, amount: float, currency: str = "MYR"
+) -> dict:
     """E-14: buat BTC deposit simulasi (status=pending).
 
     Per architecture §6.1:
-    1. generate tx_hash, btc_address
-    2. konversi amount_rm → amount_btc_sim
-    3. INSERT donasi dengan payment_method='btc_sim', currency='BTC_SIM'
-    4. Response: tx_hash, btc_address, amount_rm, amount_btc_sim, status=pending
+    1. konversi nominal donatur (``amount`` dalam ``currency``) → MYR memakai kurs
+       yang berlaku saat donasi dibuat
+    2. generate tx_hash, btc_address
+    3. konversi amount_rm → amount_btc_sim
+    4. INSERT donasi dengan payment_method='btc_sim', currency='BTC_SIM'
+    5. Response: tx_hash, btc_address, amount_rm, amount_btc_sim, status=pending
     """
     _check_simulation_enabled()
 
@@ -58,6 +63,10 @@ def create_btc_deposit(db: Session, donor_id: int, pet_id: int, amount_rm: float
         raise HTTPException(status_code=404, detail="PET_NOT_FOUND")
     if db.query(Donor).filter(Donor.id == donor_id).first() is None:
         raise HTTPException(status_code=404, detail="DONOR_NOT_FOUND")
+
+    # Mata uang asing dikonversi dulu ke MYR; `amount`/`currency` di DB selalu basis MYR.
+    fx = convert_to_myr(amount, currency)
+    amount_rm = fx["amount_myr"]
 
     # btc_sim mengizinkan RM1–RM100 (spec §9.2 / architecture §6)
     if not (1.0 <= amount_rm <= 100.0):
@@ -78,6 +87,9 @@ def create_btc_deposit(db: Session, donor_id: int, pet_id: int, amount_rm: float
         status="pending",
         is_simulated=1,
         created_at=datetime.now(timezone.utc).isoformat(),
+        original_currency=fx["original_currency"],
+        original_amount=fx["original_amount"],
+        fx_rate=fx["fx_rate"],
     )
     db.add(donation)
     db.commit()
@@ -93,6 +105,9 @@ def create_btc_deposit(db: Session, donor_id: int, pet_id: int, amount_rm: float
         "btc_address": btc_address,
         "amount_rm": amount_rm,
         "amount_btc_sim": amount_btc_sim,
+        "original_currency": fx["original_currency"],
+        "original_amount": fx["original_amount"],
+        "fx_rate": fx["fx_rate"],
         "status": "pending",
         "is_simulated": True,
     }

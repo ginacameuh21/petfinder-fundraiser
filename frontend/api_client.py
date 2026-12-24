@@ -32,6 +32,10 @@ _INPROCESS_BASE_URL = "http://pawfund.inprocess"
 # Hasil resolusi config (api_url, inprocess); di-cache setelah dipakai pertama kali.
 _config: Optional[Tuple[Optional[str], bool]] = None
 
+# Sidik jari build in-process terakhir (per proses). Dipakai untuk memutuskan
+# apakah modul `backend.*` perlu di-purge & diimpor ulang.
+_last_built_fingerprint: Optional[str] = None
+
 
 def _get_explicit_api_url() -> Optional[str]:
     """URL backend eksplisit: env var → Streamlit secrets → None (mode in-process).
@@ -108,27 +112,41 @@ def _backend_fingerprint() -> str:
 def _build_inprocess_client(fingerprint: str):
     """Buat TestClient ASGI (mode in-process), di-key oleh sidik jari kode backend.
 
-    Ketika `fingerprint` berubah (deploy baru), entri cache lama tidak dipakai dan
-    fungsi ini berjalan lagi: modul `backend`/`ml_model` lama dibuang dari
-    `sys.modules` lalu diimpor ulang dari disk → rute terbaru selalu aktif tanpa
-    restart proses. Lifespan FastAPI dijalankan sekali (init_db + seed + muat model).
+    Ketika `fingerprint` **berubah** dari build sebelumnya (deploy baru), entri cache
+    lama tidak dipakai dan fungsi ini berjalan lagi: modul `backend`/`ml_model` lama
+    dibuang dari `sys.modules` lalu diimpor ulang dari disk → rute terbaru selalu
+    aktif tanpa restart proses. Lifespan FastAPI dijalankan sekali (init_db + seed +
+    muat model).
+
+    Pada **build pertama** (belum ada kode lama untuk dimuat ulang) purge dilewati
+    sehingga modul `backend.*` yang mungkin sudah diimpor oleh pemanggil lain tetap
+    memakai identitas yang sama. Ini penting: mem-purge saat build pertama menciptakan
+    instance ganda (mis. dua `backend.config.settings`), sehingga objek yang di-patch
+    oleh kode lain (mis. test) berbeda dari yang dipakai app.
     """
+    global _last_built_fingerprint
+
     os.environ["PAWFUND_INPROCESS"] = "1"  # WAJIB di-set sebelum import backend.main
-    for name in [
-        n
-        for n in list(sys.modules)
-        if n == "backend"
-        or n.startswith("backend.")
-        or n == "ml_model"
-        or n.startswith("ml_model.")
-    ]:
-        del sys.modules[name]
+
+    # Purge HANYA saat reload untuk fingerprint baru, bukan pada build pertama.
+    if _last_built_fingerprint is not None and _last_built_fingerprint != fingerprint:
+        for name in [
+            n
+            for n in list(sys.modules)
+            if n == "backend"
+            or n.startswith("backend.")
+            or n == "ml_model"
+            or n.startswith("ml_model.")
+        ]:
+            del sys.modules[name]
+
     from starlette.testclient import TestClient
 
     from backend.main import app
 
     client = TestClient(app)
     client.__enter__()  # jalankan lifespan; tidak di-exit
+    _last_built_fingerprint = fingerprint
     return client
 
 
@@ -179,6 +197,14 @@ class PawFundClient:
     # --- Health ---
     def health(self) -> Dict[str, Any]:
         r = self._client.get("/api/health")
+        if r.status_code != 200:
+            self._handle_error(r)
+        return r.json()
+
+    # --- FX (kurs mata uang untuk donasi multi-currency) ---
+    def get_fx_rates(self) -> Dict[str, Any]:
+        """Kurs terkini: `currencies[CODE]` = MYR per 1 unit mata uang tersebut."""
+        r = self._client.get("/api/fx/rates")
         if r.status_code != 200:
             self._handle_error(r)
         return r.json()
@@ -339,6 +365,7 @@ class PawFundClient:
         donor_id: int,
         amount: float,
         payment_method: str = "wallet",
+        currency: str = "MYR",
         note: Optional[str] = None,
     ) -> Dict[str, Any]:
         body = {
@@ -346,6 +373,7 @@ class PawFundClient:
             "donor_id": donor_id,
             "amount": amount,
             "payment_method": payment_method,
+            "currency": currency,
         }
         if note:
             body["note"] = note
@@ -388,11 +416,16 @@ class PawFundClient:
 
     # --- BTC simulation (E-14..E-16, gated by ENABLE_SIMULATION) ---
     def btc_deposit(
-        self, donor_id: int, pet_id: int, amount_rm: float
+        self, donor_id: int, pet_id: int, amount_rm: float, currency: str = "MYR"
     ) -> Dict[str, Any]:
         r = self._client.post(
             "/api/btc/deposit",
-            json={"donor_id": donor_id, "pet_id": pet_id, "amount_rm": amount_rm},
+            json={
+                "donor_id": donor_id,
+                "pet_id": pet_id,
+                "amount_rm": amount_rm,
+                "currency": currency,
+            },
         )
         if r.status_code != 201:
             self._handle_error(r)

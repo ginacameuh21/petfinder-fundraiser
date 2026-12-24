@@ -20,11 +20,11 @@ from components import (
 )
 
 # =========================================================================
-# Bendera mata uang (ISO 4217 → bendera negara penerbit)
+# Bendera mata uang (ISO 4217 → gambar bendera negara)
 # =========================================================================
-# Peta kode mata uang → kode negara ISO 3166-1 alpha-2. Bendera dibangun dari
-# dua "regional indicator symbol". Mata uang multi-negara / non-fiat yang tidak
-# ada di peta otomatis memakai ikon generik 💱.
+# Peta kode mata uang → kode negara ISO 3166-1 alpha-2, dipakai untuk mengambil
+# gambar bendera PNG dari flagcdn.com. Emoji bendera tidak dipakai karena font
+# bawaan Windows (Chrome/Edge) tidak merender glyph regional-indicator.
 _CURRENCY_COUNTRY = {
     "AED": "AE", "AFN": "AF", "ALL": "AL", "AMD": "AM", "ANG": "CW",
     "AOA": "AO", "ARS": "AR", "AUD": "AU", "AWG": "AW", "AZN": "AZ",
@@ -57,19 +57,15 @@ _CURRENCY_COUNTRY = {
     "TTD": "TT", "TVD": "TV", "TWD": "TW", "TZS": "TZ", "UAH": "UA",
     "UGX": "UG", "USD": "US", "UYU": "UY", "UZS": "UZ", "VES": "VE",
     "VND": "VN", "VUV": "VU", "WST": "WS", "XAF": "CM", "XCD": "AG",
-    "XPF": "PF", "YER": "YE", "ZAR": "ZA", "ZMW": "ZM", "ZWL": "ZW",
+    "XOF": "SN", "XPF": "PF", "YER": "YE", "ZAR": "ZA", "ZMW": "ZM",
+    "ZWL": "ZW",
 }
 
 
-def _flag_emoji(country_code: str) -> str:
-    """Ubah kode negara 'US' → bendera 🇺🇸 (dua regional indicator symbol)."""
-    return "".join(chr(0x1F1E6 + ord(c) - ord("A")) for c in country_code.upper())
-
-
-def _currency_label(code: str) -> str:
-    """Label dropdown: '<bendera> CODE' (mis. '🇺🇸 USD'); fallback '💱 CODE'."""
+def _flag_url(code: str) -> str | None:
+    """URL gambar bendera (PNG) untuk kode mata uang; None bila tak dipetakan."""
     country = _CURRENCY_COUNTRY.get(code)
-    return f"{_flag_emoji(country)} {code}" if country else f"💱 {code}"
+    return f"https://flagcdn.com/w40/{country.lower()}.png" if country else None
 
 
 st.set_page_config(page_title="Donate · PawFund", page_icon="💝", layout="wide")
@@ -178,16 +174,30 @@ with form_col:
         )
         st.info("BTC donations support RM1–RM100 (larger than wallet's RM1–RM5).")
 
-    # Pilih mata uang asli donasi. Donasi dalam mata uang asing dikonversi ke MYR
-    # memakai kurs yang berlaku saat donasi dikirim, lalu disimpan basis RM.
-    currency_options = ["MYR"] + sorted(c for c in currencies if c != "MYR")
-    currency = st.selectbox(
-        "Currency",
-        options=currency_options,
-        index=0,
-        format_func=_currency_label,
-        help="Donate in your local currency — converted to MYR at the live rate on submit.",
+    # Pilih mata uang asli donasi lewat tabel bergambar (bendera PNG) agar tampil
+    # di semua browser. Donasi dalam mata uang asing dikonversi ke MYR memakai
+    # kurs yang berlaku saat donasi dikirim, lalu disimpan basis RM.
+    currency_codes = ["MYR"] + sorted(c for c in currencies if c != "MYR")
+    _popular = [
+        "MYR", "USD", "SGD", "EUR", "GBP", "JPY", "CNY", "AUD",
+        "INR", "IDR", "THB", "PHP", "VND", "KRW", "HKD", "TWD",
+    ]
+    _ordered = [c for c in _popular if c in currency_codes] + [
+        c for c in currency_codes if c not in _popular
+    ]
+    st.caption("Currency — klik baris untuk memilih (dikonversi ke MYR saat submit).")
+    _event = st.dataframe(
+        {"Flag": [_flag_url(c) for c in _ordered], "Currency": _ordered},
+        column_config={"Flag": st.column_config.ImageColumn("Flag", width="small")},
+        hide_index=True,
+        use_container_width=True,
+        height=240,
+        on_select="rerun",
+        selection_mode="single-row",
+        key="pf_currency_picker",
     )
+    _selected_rows = _event.selection.rows
+    currency = _ordered[_selected_rows[0]] if _selected_rows else "MYR"
     rate = float(currencies.get(currency) or 1.0)  # MYR per 1 unit `currency`
 
     # Nominal dalam mata uang terpilih, setara rentang RM di atas.

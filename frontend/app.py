@@ -50,32 +50,6 @@ except Exception as e:
     st.error(f"❌ Backend not reachable at API_BASE_URL. Error: {e}")
     st.info("Start the backend first: `uvicorn backend.main:app --port 8000`")
 
-# Diagnostic sementara: pastikan mode & versi backend yang benar-benar jalan.
-with st.expander("🔧 Diagnostics (deploy/debug)", expanded=True):
-    from api_client import api_base_url, is_inprocess  # noqa: E402
-
-    st.write("Mode:", "in-process" if is_inprocess() else "HTTP")
-    st.write("Base URL:", api_base_url())
-    try:
-        app_obj = client._client.app
-        donor_routes = sorted(
-            f"{','.join(sorted(m for m in (getattr(r, 'methods', None) or []) if m != 'HEAD'))} {r.path}"
-            for r in app_obj.routes
-            if r.path.startswith("/api/donors")
-        )
-        st.write("Donor routes di backend live:", donor_routes)
-    except Exception as exc:  # noqa: BLE001
-        st.write("Daftar route tidak tersedia (mode HTTP):", str(exc))
-    try:
-        probe = client._client.post(
-            "/api/donors/login",
-            json={"email": "probe@example.com", "password": "probe123"},
-        )
-        st.write("POST /api/donors/login →", probe.status_code)
-        st.code(probe.text[:200], language="json")
-    except Exception as exc:  # noqa: BLE001
-        st.write("Probe gagal:", str(exc))
-
 # Donor selector di sidebar
 donor_selector(client)
 
@@ -114,4 +88,3 @@ with col3:
 
 st.markdown("---")
 st.caption("Built for PetFinder.my — AI Fur Good hackathon. All payments are simulated.")
-st.caption("Build marker: auth-routes-v2 · 2026.12.24")

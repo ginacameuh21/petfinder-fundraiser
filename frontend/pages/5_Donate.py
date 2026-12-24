@@ -23,9 +23,8 @@ from components import (
 # Bendera mata uang (ISO 4217 → gambar bendera negara)
 # =========================================================================
 # Peta kode mata uang → kode negara ISO 3166-1 alpha-2, dipakai untuk mengambil
-# gambar bendera (file SVG lokal `bendera/<kode>.svg` bila ada, jika tidak jatuh
-# ke PNG flagcdn.com). Emoji bendera tidak dipakai karena font bawaan Windows
-# (Chrome/Edge) tidak merender glyph regional-indicator.
+# gambar bendera PNG dari flagcdn.com (gratis). Emoji bendera tidak dipakai karena
+# font bawaan Windows (Chrome/Edge) tidak merender glyph regional-indicator.
 _CURRENCY_COUNTRY = {
     "AED": "AE", "AFN": "AF", "ALL": "AL", "AMD": "AM", "ANG": "CW",
     "AOA": "AO", "ARS": "AR", "AUD": "AU", "AWG": "AW", "AZN": "AZ",
@@ -63,21 +62,10 @@ _CURRENCY_COUNTRY = {
 }
 
 
-# Folder set bendera SVG lokal (flag-icons, MIT) di root repo. Dipakai bila ada;
-# jika tidak, app otomatis memakai URL PNG flagcdn.com agar tetap jalan.
-_FLAGS_DIR = Path(__file__).resolve().parents[2] / "bendera"
-
-
-def _flag_source(code: str) -> str | None:
-    """Sumber gambar bendera (file SVG lokal / URL flagcdn) untuk kode mata uang; None bila tak dipetakan."""
+def _flag_url(code: str) -> str | None:
+    """URL gambar bendera PNG (flagcdn.com, gratis) untuk kode mata uang; None bila tak dipetakan."""
     country = _CURRENCY_COUNTRY.get(code)
-    if not country:
-        return None
-    cc = country.lower()
-    local = _FLAGS_DIR / f"{cc}.svg"
-    if local.exists():
-        return str(local)
-    return f"https://flagcdn.com/w40/{cc}.png"
+    return f"https://flagcdn.com/w40/{country.lower()}.png" if country else None
 
 
 def _on_currency_check(code: str, all_codes: list[str]) -> None:
@@ -217,7 +205,7 @@ with form_col:
         for _c in _ordered:
             _flag_col, _chk_col = st.columns([1, 6])
             with _flag_col:
-                _src = _flag_source(_c)
+                _src = _flag_url(_c)
                 if _src:
                     st.image(_src, width=20)
             with _chk_col:

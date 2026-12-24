@@ -62,10 +62,23 @@ _CURRENCY_COUNTRY = {
 }
 
 
+# Bendera PNG DISIMPAN LOKAL di `frontend/flags/` (di-bundel di repo). Gambar
+# eksternal (flagcdn) tidak dirender di lingkungan app (diduga diblokir CSP),
+# sedangkan file lokal diubah Streamlit menjadi data-URI same-origin — jalur yang
+# sama dan terbukti dipakai untuk foto pet. flagcdn tetap dipakai sebagai cadangan
+# bila file lokal tak ada.
+_FLAGS_DIR = Path(__file__).resolve().parent.parent / "flags"
+
+
 def _flag_url(code: str) -> str | None:
-    """URL gambar bendera PNG (flagcdn.com, gratis) untuk kode mata uang; None bila tak dipetakan."""
+    """Sumber gambar bendera untuk kode mata uang: file PNG lokal bila ada, else URL flagcdn."""
     country = _CURRENCY_COUNTRY.get(code)
-    return f"https://flagcdn.com/w40/{country.lower()}.png" if country else None
+    if not country:
+        return None
+    local = _FLAGS_DIR / f"{country.lower()}.png"
+    if local.is_file():
+        return str(local)
+    return f"https://flagcdn.com/w40/{country.lower()}.png"
 
 
 def _on_currency_check(code: str, all_codes: list[str]) -> None:

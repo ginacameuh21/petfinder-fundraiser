@@ -11,6 +11,7 @@ import streamlit as st  # noqa: E402
 
 from api_client import APIError, get_client
 from components import (
+    donor_badge_line,
     inject_css,
     pet_card,
     render_pet_modal,
@@ -28,6 +29,14 @@ st.caption("Browse every pet waiting for help. Filter to find your perfect match
 simulation_banner()
 
 client = get_client()
+
+# Badge donatur (bila login) — pengingat motivasi di halaman katalog.
+_donor_id = st.session_state.get("current_donor_id")
+if _donor_id:
+    try:
+        donor_badge_line(client.get_donor(_donor_id))
+    except APIError:
+        pass
 
 # Modal hewan (foto besar / detail) bila dipicu dari sebuah kartu.
 render_pet_modal()

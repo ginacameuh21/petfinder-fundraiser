@@ -11,6 +11,7 @@ import streamlit as st  # noqa: E402
 
 from api_client import APIError, get_client
 from components import (
+    donor_badge_line,
     donor_selector,
     inject_css,
     pet_card,
@@ -53,6 +54,7 @@ except APIError as e:
 
 # Donor preferences summary
 st.markdown(f"### Hi, **{donor['name']}**!")
+donor_badge_line(donor)
 prefs_col1, prefs_col2 = st.columns(2)
 with prefs_col1:
     species_pref = donor.get("preferred_species") or "any"

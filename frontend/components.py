@@ -264,6 +264,22 @@ div[data-testid="stVerticalBlockBorderWrapper"]:hover {
   font-size: 1.5rem; font-weight: 800; color: #2B2118;
   margin: 8px 0 4px 0;
 }
+
+/* ---------------- Donor badge (gamification) ---------------- */
+.pf-badgecard {
+  border-radius: 16px; padding: 16px 18px; margin: 6px 0 14px;
+  background: linear-gradient(135deg,#FFF3E6,#FFE8D6);
+  border: 1px solid rgba(232,163,61,0.35);
+}
+.pf-badgecard-stars { font-size: 1.7rem; letter-spacing: 3px; line-height: 1.1; color: #E8590C; }
+.pf-badgecard-title { font-weight: 800; color: #2B2118; font-size: 1.1rem; margin-top: 2px; }
+.pf-badgecard-sub { color: #8A7A66; font-size: 0.85rem; margin-top: 2px; }
+.pf-inline-badge {
+  display: inline-flex; align-items: center; gap: 8px;
+  background: #FFF3E6; border: 1px solid rgba(232,163,61,0.35);
+  border-radius: 999px; padding: 4px 14px; font-weight: 700;
+  color: #B45309; font-size: 0.9rem; margin-bottom: 8px;
+}
 </style>
 """
 
@@ -410,6 +426,56 @@ def urgency_badge(label: Optional[str]) -> str:
     text = f"{icon} {escape(label)}" if label else "⚪ Not scored"
     return (
         f'<span class="pf-badge" style="background:{bg};color:{fg};">{text}</span>'
+    )
+
+
+def _stars_str(stars: int, total: int = 5) -> str:
+    """Representasi bintang terisi + kosong, mis. ★★★☆☆."""
+    stars = max(0, min(total, int(stars or 0)))
+    return "★" * stars + "☆" * (total - stars)
+
+
+def donor_badge_card(donor: dict, total_stars: int = 5) -> None:
+    """Kartu badge donatur: bintang, poin, dan progres ke bintang berikutnya."""
+    stars = int(donor.get("stars", 0) or 0)
+    points = int(donor.get("points", 0) or 0)
+    label = donor.get("level_label") or "Newcomer"
+    counted = int(donor.get("counted_donations", 0) or 0)
+
+    st.markdown(
+        f'<div class="pf-badgecard">'
+        f'<div class="pf-badgecard-stars">{_stars_str(stars, total_stars)}</div>'
+        f'<div class="pf-badgecard-title">{escape(label)} · {points} points</div>'
+        f'<div class="pf-badgecard-sub">{counted} counted donations · '
+        f'RM {float(donor.get("total_donated", 0) or 0):.2f} total donated</div>'
+        f"</div>",
+        unsafe_allow_html=True,
+    )
+
+    next_points = donor.get("next_star_points")
+    if next_points is not None:
+        progress = float(donor.get("star_progress", 0.0) or 0.0)
+        next_label = donor.get("next_level_label") or "next tier"
+        st.progress(
+            min(1.0, max(0.0, progress)),
+            text=f"Next: {next_label} at {int(next_points)} points",
+        )
+    else:
+        st.caption("🌟 Top tier reached — thank you for your generosity!")
+
+
+def donor_badge_line(donor: dict, total_stars: int = 5) -> None:
+    """Badge ringkas satu baris untuk donatur (mis. di Catalog/Recommendations)."""
+    stars = int(donor.get("stars", 0) or 0)
+    points = int(donor.get("points", 0) or 0)
+    label = donor.get("level_label") or "Newcomer"
+    st.markdown(
+        f'<div class="pf-inline-badge">'
+        f'<span>{_stars_str(stars, total_stars)}</span>'
+        f'<span>{escape(str(donor.get("name", "")))} · {escape(label)} · '
+        f"{points} pts</span>"
+        f"</div>",
+        unsafe_allow_html=True,
     )
 
 

@@ -340,6 +340,13 @@ class PawFundClient:
             self._handle_error(r)
         return r.json()
 
+    def get_leaderboard(self, limit: int = 10) -> Dict[str, Any]:
+        """Papan peringkat donatur berdasarkan poin gamifikasi."""
+        r = self._client.get("/api/donors/leaderboard", params={"limit": limit})
+        if r.status_code != 200:
+            self._handle_error(r)
+        return r.json()
+
     # --- Recommendations ---
     def get_recommendations(
         self,

@@ -10,7 +10,13 @@ sys.path.insert(0, str(Path(__file__).parent.parent))
 import streamlit as st  # noqa: E402
 
 from api_client import APIError, get_client
-from components import inject_css, section_title, show_api_error, simulation_banner
+from components import (
+    donor_badge_card,
+    inject_css,
+    section_title,
+    show_api_error,
+    simulation_banner,
+)
 
 st.set_page_config(page_title="Donor Profile · PawFund", page_icon="👤", layout="wide")
 inject_css()
@@ -239,6 +245,9 @@ with tab_view:
                 st.metric("Total donated", f"RM {donor.get('total_donated', 0):.2f}")
             with col3:
                 st.metric("Donations count", donor.get("donation_count", 0))
+
+            st.markdown("#### 🏅 Your badge")
+            donor_badge_card(donor)
 
             st.markdown("---")
             st.markdown("#### Profile details")

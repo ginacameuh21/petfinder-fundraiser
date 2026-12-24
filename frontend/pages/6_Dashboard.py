@@ -83,6 +83,41 @@ with col4:
     st.metric("Scored", f"{with_scores}/{len(pets)}")
 
 # =========================================================================
+# Donor leaderboard (gamification: 10 pts/donation + 5 pts per RM)
+# =========================================================================
+st.markdown("### 🏆 Donor Leaderboard")
+st.caption("Top donors by PawFund points — counted donations only (released/confirmed).")
+
+try:
+    leaderboard_result = client.get_leaderboard(limit=10)
+    leaderboard_items = leaderboard_result.get("items", [])
+except APIError as e:
+    show_api_error(e)
+    leaderboard_items = []
+
+if not leaderboard_items:
+    st.info("No counted donations yet — the leaderboard is empty.")
+else:
+    medals = {0: "🥇", 1: "🥈", 2: "🥉"}
+    leaderboard_rows = []
+    for rank, entry in enumerate(leaderboard_items):
+        stars = int(entry.get("stars", 0) or 0)
+        leaderboard_rows.append(
+            {
+                "Rank": f"{medals.get(rank, '')} #{rank + 1}",
+                "Donor": entry.get("name", "—"),
+                "Stars": "★" * stars + "☆" * (5 - stars),
+                "Level": entry.get("level_label", "—"),
+                "Points": entry.get("points", 0),
+                "Counted donations": entry.get("counted_donations", 0),
+                "Total (RM)": f"RM {entry.get('counted_total_myr', 0):.2f}",
+            }
+        )
+    st.dataframe(
+        pd.DataFrame(leaderboard_rows), use_container_width=True, hide_index=True
+    )
+
+# =========================================================================
 # Pets table
 # =========================================================================
 st.markdown("### Pets")

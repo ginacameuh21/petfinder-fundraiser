@@ -75,3 +75,25 @@ class DonorResponse(BaseModel):
     total_donated: float = 0
     created_at: str
     donation_count: Optional[int] = None
+    # Gamifikasi (diturunkan dari donasi terhitung):
+    points: int = 0
+    stars: int = 0
+    level_label: Optional[str] = None
+    counted_donations: Optional[int] = None
+    next_star_points: Optional[int] = None
+    next_level_label: Optional[str] = None
+    star_progress: float = 0.0
+
+
+class DonorLeaderboardEntry(BaseModel):
+    donor_id: int
+    name: str
+    points: int
+    stars: int
+    level_label: str
+    counted_donations: int
+    counted_total_myr: float
+
+
+class DonorLeaderboardResponse(BaseModel):
+    items: list[DonorLeaderboardEntry]

@@ -63,9 +63,9 @@ _CURRENCY_COUNTRY = {
 
 
 def _flag_url(code: str) -> str | None:
-    """URL gambar bendera (PNG) untuk kode mata uang; None bila tak dipetakan."""
+    """URL gambar bendera (PNG, resolusi kecil) untuk kode mata uang; None bila tak dipetakan."""
     country = _CURRENCY_COUNTRY.get(code)
-    return f"https://flagcdn.com/w40/{country.lower()}.png" if country else None
+    return f"https://flagcdn.com/w20/{country.lower()}.png" if country else None
 
 
 st.set_page_config(page_title="Donate · PawFund", page_icon="💝", layout="wide")

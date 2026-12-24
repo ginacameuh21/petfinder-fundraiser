@@ -4,8 +4,8 @@
 > pekerjaan** yang sudah selesai. Terakhir diperbarui: **2026-12-24**.
 
 - **Repo:** `https://github.com/ginacameuh21/petfinder-fundraiser.git` — branch `master`
-- **HEAD saat handoff:** `981a7fd` (working tree **bersih**, sudah di-push ke `origin/master`).
-  Untuk **HEAD terkini** selalu jalankan `git log --oneline -1` — dokumen ini tidak di-bump tiap commit.
+- **HEAD saat handoff:** jalankan `git log --oneline -1` untuk hash terkini (working tree **bersih**,
+  sudah di-push ke `origin/master`). Hash tidak ditulis di sini agar dokumen tidak cepat basi.
 - **Lokal:** `d:\petfinder-fundraiser\petfinder-fundraiser`
 - **Venv:** `.venv` (lokal Python 3.12; Streamlit Cloud memakai Python **3.11**)
 - **Status deploy:** LIVE di Streamlit Community Cloud (satu app, backend in-process)
@@ -140,7 +140,7 @@ Catatan penting:
 cd d:\petfinder-fundraiser\petfinder-fundraiser
 .\.venv\Scripts\python.exe -m pytest -q          # harapan: 97 passed, 1 skipped
 .\.venv\Scripts\python.exe -m streamlit run frontend/app.py   # harapan: "Backend online"
-git log --oneline -3                              # harapan: HEAD = 5a5205e
+git log --oneline -3                              # 3 commit terakhir di master
 ```
 
 ---

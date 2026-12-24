@@ -79,10 +79,16 @@ div[data-testid="stVerticalBlockBorderWrapper"] {
   padding: 22px 24px 24px !important;
   box-shadow: 0 4px 16px rgba(0,0,0,0.05);
   background: #fff;
-  transition: transform .18s ease, box-shadow .18s ease, border-color .18s ease;
+  /* PENTING: jangan pakai `transform` untuk efek angkat. `transform` pada leluhur
+     membuat containing block untuk `position: fixed`, sehingga overlay fullscreen
+     bawaan st.image (position: fixed) terkurung di dalam kartu dan tidak tampil
+     penuh layar. Pakai `top` + `position: relative` sebagai gantinya. */
+  position: relative;
+  top: 0;
+  transition: top .18s ease, box-shadow .18s ease, border-color .18s ease;
 }
 div[data-testid="stVerticalBlockBorderWrapper"]:hover {
-  transform: translateY(-4px);
+  top: -4px;
   box-shadow: 0 16px 34px rgba(0,0,0,0.12);
   border-color: rgba(255,107,107,0.45) !important;
 }

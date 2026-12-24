@@ -283,7 +283,13 @@ def donor_selector(client):
             st.sidebar.info(f"Donor ID {donor_id} (not yet verified)")
         return donor_id
     else:
-        st.sidebar.info("No donor selected. Visit **Donor Profile** to register.")
+        st.sidebar.info("No donor selected. Visit **Donor Profile** to register or login.")
+        if st.sidebar.button(
+            "🔑 Login / Register",
+            use_container_width=True,
+            key="sidebar_login_btn",
+        ):
+            st.switch_page("pages/3_Donor_Profile.py")
         st.session_state.current_donor_id = None
         return None
 
@@ -307,6 +313,166 @@ def urgency_badge(label: Optional[str]) -> str:
     )
 
 
+def _pet_summary(
+    pet: dict,
+    *,
+    rank: Optional[int] = None,
+    match_score: Optional[float] = None,
+    reason: Optional[str] = None,
+    full_story: bool = False,
+) -> None:
+    """Render blok ringkasan hewan (judul, meta, statistik, progres, cerita)."""
+    # Judul + badge urgensi.
+    rank_html = f'<span class="pf-rank">#{rank}</span>' if rank else ""
+    st.markdown(
+        f'<div class="pf-card-head">'
+        f'<span class="pf-card-name">{rank_html}{escape(str(pet.get("name", "")))}</span>'
+        f"{urgency_badge(pet.get('urgency_label'))}"
+        f"</div>",
+        unsafe_allow_html=True,
+    )
+
+    meta = " · ".join(
+        filter(None, [pet.get("species"), pet.get("breed"), pet.get("location")])
+    )
+    if meta:
+        st.markdown(f'<div class="pf-card-meta">{escape(meta)}</div>', unsafe_allow_html=True)
+    if pet.get("shelter_name"):
+        st.markdown(
+            f'<div class="pf-card-meta">🏠 {escape(str(pet["shelter_name"]))}</div>',
+            unsafe_allow_html=True,
+        )
+
+    # Chip statistik skor.
+    stats: list[tuple[str, str]] = []
+    if match_score is not None:
+        stats.append(("Match", f"{match_score:.2f}"))
+    if pet.get("urgency_score") is not None:
+        stats.append(("Urgency", f'{pet["urgency_score"]:.0f}'))
+    if pet.get("emotional_appeal") is not None:
+        stats.append(("Appeal", f'{pet["emotional_appeal"]:.0f}'))
+    if pet.get("confidence") is not None:
+        stats.append(("Confidence", f'{pet["confidence"]:.2f}'))
+
+    if not stats:
+        # Belum diskor → tampilkan konteks agar kartu tetap informatif.
+        if pet.get("days_in_shelter") is not None:
+            stats.append(("Days in shelter", str(pet["days_in_shelter"])))
+        if pet.get("age_months") is not None:
+            months = int(pet["age_months"])
+            stats.append(("Age", f"{months}mo" if months < 24 else f"{months // 12}yr"))
+        if pet.get("medical_condition"):
+            stats.append(("Medical", str(pet["medical_condition"]).title()))
+
+    if stats:
+        st.markdown(
+            '<div class="pf-stats">'
+            + "".join(
+                f'<div class="pf-stat"><span class="pf-stat-val">{v}</span>'
+                f'<span class="pf-stat-lbl">{k}</span></div>'
+                for k, v in stats
+            )
+            + "</div>",
+            unsafe_allow_html=True,
+        )
+
+    if pet.get("is_indicative"):
+        st.caption("⚠️ Score indicative only (low confidence)")
+
+    # Progres donasi.
+    if pet.get("target_amount", 0) > 0:
+        raised = pet.get("raised_amount", 0)
+        pct = raised / pet["target_amount"]
+        st.progress(
+            min(pct, 1.0),
+            text=f"RM {raised:.0f} of RM {pet['target_amount']:.0f}  ·  {pct*100:.0f}%",
+        )
+
+    # Cerita (dipotong di kartu, penuh di modal).
+    story = pet.get("story", "") or ""
+    if full_story:
+        st.markdown(
+            f'<div class="pf-card-story">{escape(story)}</div>', unsafe_allow_html=True
+        )
+    else:
+        st.markdown(
+            f'<div class="pf-card-story">{escape(story[:180])}'
+            f'{"..." if len(story) > 180 else ""}</div>',
+            unsafe_allow_html=True,
+        )
+
+    if reason:
+        st.caption(f"💡 {reason}")
+
+
+@st.dialog("🔍 Enlarged photo", width="large")
+def _image_dialog(pet: dict) -> None:
+    """Lightbox: tampilkan foto hewan ukuran besar."""
+    st.markdown(f"#### {escape(str(pet.get('name', '')))}")
+    src = photo_source(pet.get("photo_url"))
+    if src is not None:
+        st.image(src, use_container_width=True)
+    else:
+        st.info("No photo available for this pet.")
+    if st.button("✖ Close", use_container_width=True, key=f"zoom_close_{pet.get('id')}"):
+        st.session_state.pop("pet_modal", None)
+        st.rerun()
+
+
+@st.dialog("🐾 Pet details", width="large")
+def _detail_dialog(pet: dict) -> None:
+    """Modal detail hewan (menggantikan panel inline lama)."""
+    src = photo_source(pet.get("photo_url"))
+    if src is not None:
+        st.image(src, use_container_width=True)
+    else:
+        st.markdown('<div class="pf-noimg">📷 No photo yet</div>', unsafe_allow_html=True)
+
+    _pet_summary(pet, full_story=True)
+
+    col1, col2 = st.columns(2)
+    with col1:
+        if st.button(
+            "💝 Donate",
+            type="primary",
+            use_container_width=True,
+            key=f"detail_donate_{pet.get('id')}",
+        ):
+            st.session_state.selected_pet_id = pet.get("id")
+            st.session_state.pet_modal_goto = "pages/5_Donate.py"
+            st.session_state.pop("pet_modal", None)
+            st.rerun()
+    with col2:
+        if st.button(
+            "✖ Close",
+            use_container_width=True,
+            key=f"detail_close_{pet.get('id')}",
+        ):
+            st.session_state.pop("pet_modal", None)
+            st.rerun()
+
+
+def render_pet_modal() -> None:
+    """Buka modal hewan (foto/detail) bila diminta oleh sebuah kartu.
+
+    Panggil sekali di level halaman (bukan di dalam kartu). Menangani juga
+    navigasi tertunda (mis. tombol Donate di dalam modal) via `st.switch_page`.
+    """
+    goto = st.session_state.pop("pet_modal_goto", None)
+    if goto:
+        st.session_state.pop("pet_modal", None)
+        st.switch_page(goto)
+
+    modal = st.session_state.get("pet_modal")
+    if not modal:
+        return
+    pet = modal.get("pet") or {}
+    if modal.get("mode") == "image":
+        _image_dialog(pet)
+    else:
+        _detail_dialog(pet)
+
+
 def pet_card(
     pet: dict,
     show_actions: bool = False,
@@ -320,7 +486,8 @@ def pet_card(
     """Tampilkan hewan sebagai kartu visual.
 
     * show_actions=True → tombol "Donate".
-    * show_details=True → tombol "Details" (mengisi `expanded_pet`).
+    * show_details=True → tombol "Details" (membuka modal detail).
+    * Kartu interaktif dengan foto → tombol "Enlarge" (membuka modal foto besar).
     * rank/match_score/reason → untuk halaman rekomendasi.
     """
     with st.container(border=True):
@@ -329,107 +496,43 @@ def pet_card(
         else:
             st.markdown('<div class="pf-noimg">📷 No photo yet</div>', unsafe_allow_html=True)
 
-        # Judul + badge urgensi.
-        rank_html = f'<span class="pf-rank">#{rank}</span>' if rank else ""
-        st.markdown(
-            f'<div class="pf-card-head">'
-            f'<span class="pf-card-name">{rank_html}{escape(str(pet.get("name", "")))}</span>'
-            f"{urgency_badge(pet.get('urgency_label'))}"
-            f"</div>",
-            unsafe_allow_html=True,
-        )
-
-        meta = " · ".join(
-            filter(None, [pet.get("species"), pet.get("breed"), pet.get("location")])
-        )
-        if meta:
-            st.markdown(f'<div class="pf-card-meta">{escape(meta)}</div>', unsafe_allow_html=True)
-        if pet.get("shelter_name"):
-            st.markdown(
-                f'<div class="pf-card-meta">🏠 {escape(str(pet["shelter_name"]))}</div>',
-                unsafe_allow_html=True,
-            )
-
-        # Chip statistik skor.
-        stats: list[tuple[str, str]] = []
-        if match_score is not None:
-            stats.append(("Match", f"{match_score:.2f}"))
-        if pet.get("urgency_score") is not None:
-            stats.append(("Urgency", f'{pet["urgency_score"]:.0f}'))
-        if pet.get("emotional_appeal") is not None:
-            stats.append(("Appeal", f'{pet["emotional_appeal"]:.0f}'))
-        if pet.get("confidence") is not None:
-            stats.append(("Confidence", f'{pet["confidence"]:.2f}'))
-
-        if not stats:
-            # Belum diskor → tampilkan konteks agar kartu tetap informatif.
-            if pet.get("days_in_shelter") is not None:
-                stats.append(("Days in shelter", str(pet["days_in_shelter"])))
-            if pet.get("age_months") is not None:
-                months = int(pet["age_months"])
-                stats.append(
-                    ("Age", f"{months}mo" if months < 24 else f"{months // 12}yr")
-                )
-            if pet.get("medical_condition"):
-                stats.append(("Medical", str(pet["medical_condition"]).title()))
-
-        if stats:
-            st.markdown(
-                '<div class="pf-stats">'
-                + "".join(
-                    f'<div class="pf-stat"><span class="pf-stat-val">{v}</span>'
-                    f'<span class="pf-stat-lbl">{k}</span></div>'
-                    for k, v in stats
-                )
-                + "</div>",
-                unsafe_allow_html=True,
-            )
-
-        if pet.get("is_indicative"):
-            st.caption("⚠️ Score indicative only (low confidence)")
-
-        # Progres donasi.
-        if pet.get("target_amount", 0) > 0:
-            raised = pet.get("raised_amount", 0)
-            pct = raised / pet["target_amount"]
-            st.progress(
-                min(pct, 1.0),
-                text=f"RM {raised:.0f} of RM {pet['target_amount']:.0f}  ·  {pct*100:.0f}%",
-            )
-
-        # Kutipan cerita.
-        story = pet.get("story", "")
-        st.markdown(
-            f'<div class="pf-card-story">{escape(story[:180])}'
-            f'{"..." if len(story) > 180 else ""}</div>',
-            unsafe_allow_html=True,
-        )
-        if reason:
-            st.caption(f"💡 {reason}")
+        _pet_summary(pet, rank=rank, match_score=match_score, reason=reason)
 
         # Tombol aksi.
-        if show_actions or show_details:
-            n_btn = int(show_actions) + int(show_details)
-            cols = st.columns(n_btn)
-            i = 0
-            if show_actions:
+        buttons: list[str] = []
+        if show_actions:
+            buttons.append("donate")
+        if show_details:
+            buttons.append("details")
+        if pet.get("photo_url") and (show_actions or show_details):
+            buttons.append("enlarge")
+
+        if buttons:
+            cols = st.columns(len(buttons))
+            for i, kind in enumerate(buttons):
                 with cols[i]:
-                    if st.button(
-                        "💝 Donate",
-                        key=f"{key_prefix}_donate_{pet['id']}",
-                        use_container_width=True,
-                        type="primary",
-                    ):
-                        st.session_state.selected_pet_id = pet["id"]
-                        st.switch_page("pages/5_Donate.py")
-                i += 1
-            if show_details:
-                with cols[i]:
-                    if st.button(
-                        "📋 Details",
-                        key=f"{key_prefix}_detail_{pet['id']}",
-                        use_container_width=True,
-                    ):
-                        st.session_state.selected_pet_id = pet["id"]
-                        st.session_state.expanded_pet = pet
-                        st.rerun()
+                    if kind == "donate":
+                        if st.button(
+                            "💝 Donate",
+                            key=f"{key_prefix}_donate_{pet['id']}",
+                            use_container_width=True,
+                            type="primary",
+                        ):
+                            st.session_state.selected_pet_id = pet["id"]
+                            st.switch_page("pages/5_Donate.py")
+                    elif kind == "details":
+                        if st.button(
+                            "📋 Details",
+                            key=f"{key_prefix}_detail_{pet['id']}",
+                            use_container_width=True,
+                        ):
+                            st.session_state.pet_modal = {"pet": pet, "mode": "detail"}
+                            st.rerun()
+                    else:  # enlarge
+                        if st.button(
+                            "🔍 Enlarge",
+                            key=f"{key_prefix}_zoom_{pet['id']}",
+                            use_container_width=True,
+                        ):
+                            st.session_state.pet_modal = {"pet": pet, "mode": "image"}
+                            st.rerun()

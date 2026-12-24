@@ -102,6 +102,9 @@ class Donor(Base):
     id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
     name: Mapped[str] = mapped_column(Text, nullable=False)
     email: Mapped[str] = mapped_column(Text, nullable=False)
+    # Hash PBKDF2 password (lihat backend/services/security.py). NULL untuk donor
+    # lama/seed yang belum pernah menetapkan password.
+    password_hash: Mapped[str | None] = mapped_column(Text, nullable=True)
     wallet_address: Mapped[str | None] = mapped_column(Text, nullable=True)
     preferred_species: Mapped[str | None] = mapped_column(Text, nullable=True)
     preferred_cause: Mapped[str | None] = mapped_column(Text, nullable=True)

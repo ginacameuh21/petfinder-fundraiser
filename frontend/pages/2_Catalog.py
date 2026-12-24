@@ -13,6 +13,7 @@ from api_client import APIError, get_client
 from components import (
     inject_css,
     pet_card,
+    render_pet_modal,
     section_title,
     show_api_error,
     simulation_banner,
@@ -27,6 +28,9 @@ st.caption("Browse every pet waiting for help. Filter to find your perfect match
 simulation_banner()
 
 client = get_client()
+
+# Modal hewan (foto besar / detail) bila dipicu dari sebuah kartu.
+render_pet_modal()
 
 # =========================================================================
 # Filter bar (top)
@@ -92,20 +96,6 @@ try:
 except APIError as e:
     show_api_error(e)
     st.stop()
-
-# =========================================================================
-# Expanded pet detail (from "Details" button)
-# =========================================================================
-expanded = st.session_state.get("expanded_pet")
-if expanded:
-    st.markdown("### 🔍 Selected pet")
-    detail_col, _ = st.columns([1, 1])
-    with detail_col:
-        pet_card(expanded, show_actions=True, key_prefix="detail")
-    if st.button("✖ Close details"):
-        del st.session_state.expanded_pet
-        st.rerun()
-    st.markdown("---")
 
 # =========================================================================
 # Results header

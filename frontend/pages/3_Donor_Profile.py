@@ -1,4 +1,4 @@
-"""Donor Profile — register + view existing donor."""
+"""Donor Profile — register, login, lupa password, dan lihat profil."""
 
 # Streamlit Cloud menjalankan app dari CWD repo root — pastikan `frontend/`
 # ada di sys.path agar `from api_client import ...` / `components` bekerja.
@@ -20,6 +20,13 @@ simulation_banner()
 
 client = get_client()
 
+
+def _sign_in(donor: dict) -> None:
+    """Simpan identitas donor ke session → dipakai sidebar & halaman lain."""
+    st.session_state.current_donor_id = donor["id"]
+    st.session_state.current_donor_name = donor["name"]
+
+
 # =========================================================================
 # Current donor status
 # =========================================================================
@@ -35,14 +42,22 @@ if current_donor_id:
         st.session_state.current_donor_name = None
         current_donor_id = None
 
-# =========================================================================
-# Two tabs: Register + View
-# =========================================================================
-tab1, tab2 = st.tabs(["📝 Register New Donor", "👤 View Profile"])
+if current_donor:
+    st.success(f"✅ Signed in as **{current_donor['name']}** (ID: {current_donor['id']})")
 
-with tab1:
+# =========================================================================
+# Tabs: Register + Login + Forgot Password + View
+# =========================================================================
+tab_reg, tab_login, tab_forgot, tab_view = st.tabs(
+    ["📝 Register", "🔑 Login", "🔒 Lupa Password", "👤 View Profile"]
+)
+
+# -------------------------------------------------------------------------
+# Register
+# -------------------------------------------------------------------------
+with tab_reg:
     st.markdown("### Create your donor account")
-    st.caption("Register to get personalized pet recommendations and donate.")
+    st.caption("Register untuk dapat rekomendasi hewan yang dipersonalisasi dan mulai berdonasi.")
 
     with st.form("donor_register_form", clear_on_submit=False):
         col1, col2 = st.columns(2)
@@ -50,6 +65,8 @@ with tab1:
         with col1:
             name = st.text_input("Your name *", placeholder="e.g. Aisyah")
             email = st.text_input("Email *", placeholder="e.g. aisyah@example.com")
+            password = st.text_input("Password * (min. 6 karakter)", type="password")
+            confirm = st.text_input("Confirm password *", type="password")
 
         with col2:
             preferred_species = st.selectbox(
@@ -77,6 +94,10 @@ with tab1:
             errors.append("Email is required")
         elif "@" not in email:
             errors.append("Email looks invalid")
+        if len(password) < 6:
+            errors.append("Password minimal 6 karakter")
+        if password != confirm:
+            errors.append("Konfirmasi password tidak cocok")
 
         if errors:
             for e in errors:
@@ -84,46 +105,122 @@ with tab1:
         else:
             try:
                 with st.spinner("Registering..."):
-                    donor_data = {
-                        "name": name.strip(),
-                        "email": email.strip(),
-                    }
-                    if preferred_species != "any":
-                        donor_data["preferred_species"] = preferred_species
-                    if preferred_cause:
-                        donor_data["preferred_cause"] = preferred_cause
+                    donor = client.create_donor(
+                        name=name.strip(),
+                        email=email.strip(),
+                        password=password,
+                        preferred_species=(
+                            preferred_species if preferred_species != "any" else None
+                        ),
+                        preferred_cause=preferred_cause or None,
+                    )
 
-                    donor = client.create_donor(**donor_data)
-
-                # ============================================================
-                # CRITICAL: Set session state so sidebar picks it up
-                # ============================================================
-                st.session_state.current_donor_id = donor["id"]
-                st.session_state.current_donor_name = donor["name"]
-
+                _sign_in(donor)
                 st.success(f"✅ Registered as **{donor['name']}** (ID: {donor['id']})")
                 st.balloons()
                 st.info("Now you can browse recommendations and donate!")
-
-                # Auto-refresh to update sidebar
                 st.rerun()
 
             except APIError as e:
                 if e.code == "EMAIL_ALREADY_EXISTS":
                     st.error(
                         f"❌ Email **{email}** is already registered. "
-                        "Try logging in via 'View Profile' tab."
+                        "Silakan login lewat tab '🔑 Login'."
                     )
                 else:
                     show_api_error(e)
             except Exception as e:
                 st.error(f"Unexpected error: {e}")
 
-with tab2:
+# -------------------------------------------------------------------------
+# Login
+# -------------------------------------------------------------------------
+with tab_login:
+    st.markdown("### Login ke akun donor")
+    st.caption("Masuk kembali dengan email dan password kamu.")
+
+    with st.form("donor_login_form", clear_on_submit=False):
+        login_email = st.text_input("Email", placeholder="e.g. aisyah@example.com")
+        login_password = st.text_input("Password", type="password")
+        do_login = st.form_submit_button(
+            "🔑 Login", use_container_width=True, type="primary"
+        )
+
+    if do_login:
+        try:
+            with st.spinner("Logging in..."):
+                donor = client.login_donor(login_email.strip(), login_password)
+            _sign_in(donor)
+            st.success(f"✅ Welcome back, **{donor['name']}**!")
+            st.rerun()
+        except APIError as e:
+            if e.code == "DONOR_NOT_FOUND":
+                st.error("❌ Email belum terdaftar. Silakan register dulu.")
+            elif e.code == "INVALID_PASSWORD":
+                st.error("❌ Password salah. Coba lagi atau gunakan '🔒 Lupa Password'.")
+            elif e.code == "NO_PASSWORD_SET":
+                st.warning(
+                    "⚠️ Akun ini belum punya password. "
+                    "Gunakan tab '🔒 Lupa Password' untuk membuat password baru."
+                )
+            else:
+                show_api_error(e)
+
+# -------------------------------------------------------------------------
+# Forgot password
+# -------------------------------------------------------------------------
+with tab_forgot:
+    st.markdown("### Lupa password?")
+    st.caption(
+        "Masukkan email terdaftar dan password baru. (Demo: tanpa verifikasi email.)"
+    )
+
+    with st.form("donor_forgot_form", clear_on_submit=False):
+        forgot_email = st.text_input("Email terdaftar", placeholder="e.g. aisyah@example.com")
+        new_password = st.text_input("Password baru (min. 6 karakter)", type="password")
+        new_confirm = st.text_input("Konfirmasi password baru", type="password")
+        do_reset = st.form_submit_button(
+            "🔒 Reset Password", use_container_width=True, type="primary"
+        )
+
+    if do_reset:
+        errors = []
+        if not forgot_email.strip():
+            errors.append("Email is required")
+        elif "@" not in forgot_email:
+            errors.append("Email looks invalid")
+        if len(new_password) < 6:
+            errors.append("Password minimal 6 karakter")
+        if new_password != new_confirm:
+            errors.append("Konfirmasi password tidak cocok")
+
+        if errors:
+            for e in errors:
+                st.error(e)
+        else:
+            try:
+                with st.spinner("Resetting password..."):
+                    donor = client.reset_donor_password(
+                        forgot_email.strip(), new_password
+                    )
+                st.success(
+                    f"✅ Password untuk **{donor['name']}** berhasil direset. "
+                    "Silakan login lewat tab '🔑 Login'."
+                )
+            except APIError as e:
+                if e.code == "DONOR_NOT_FOUND":
+                    st.error("❌ Email belum terdaftar.")
+                else:
+                    show_api_error(e)
+
+# -------------------------------------------------------------------------
+# View profile
+# -------------------------------------------------------------------------
+with tab_view:
     if not current_donor_id:
         st.info(
-            "👈 **No donor selected.** Register first, or enter an existing "
-            "Donor ID in the sidebar."
+            "👈 **Belum login.** Silakan login lewat tab '🔑 Login', "
+            "atau register dulu di tab '📝 Register'."
         )
     else:
         try:
@@ -168,7 +265,7 @@ with tab2:
 
             # Logout button
             st.markdown("---")
-            if st.button("🚪 Switch donor (logout)", type="secondary"):
+            if st.button("🚪 Logout", type="secondary"):
                 st.session_state.current_donor_id = None
                 st.session_state.current_donor_name = None
                 st.rerun()

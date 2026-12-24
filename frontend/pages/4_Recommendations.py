@@ -14,6 +14,7 @@ from components import (
     donor_selector,
     inject_css,
     pet_card,
+    render_pet_modal,
     section_title,
     show_api_error,
     simulation_banner,
@@ -27,6 +28,9 @@ section_title("🎯 Personalized Recommendations")
 simulation_banner()
 
 client = get_client()
+
+# Modal hewan (foto besar / detail) bila dipicu dari sebuah kartu.
+render_pet_modal()
 
 # Donor selector (sidebar) — also returns donor_id
 donor_id = donor_selector(client)

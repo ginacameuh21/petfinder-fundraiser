@@ -1,15 +1,22 @@
-"""Donors endpoints — registration + profile (E-06, E-07)."""
+"""Donors endpoints — registrasi, login, reset password, profil (E-06, E-07)."""
 
 from __future__ import annotations
 
 import logging
 
 from fastapi import APIRouter, Depends, HTTPException
+from sqlalchemy import func
 from sqlalchemy.orm import Session
 
 from backend.db.models import Donation, Donor
 from backend.db.session import get_db
-from backend.schemas.donors import DonorCreate, DonorResponse
+from backend.schemas.donors import (
+    DonorCreate,
+    DonorLogin,
+    DonorPasswordReset,
+    DonorResponse,
+)
+from backend.services.security import hash_password, verify_password
 
 logger = logging.getLogger(__name__)
 
@@ -29,16 +36,26 @@ def _to_response(donor: Donor, donation_count: int | None = None) -> DonorRespon
     )
 
 
+def _find_by_email(db: Session, email: str) -> Donor | None:
+    """Cari donor berdasarkan email (case-insensitive)."""
+    return (
+        db.query(Donor)
+        .filter(func.lower(Donor.email) == email.strip().lower())
+        .first()
+    )
+
+
 @router.post("", status_code=201, response_model=DonorResponse)
 def create_donor(payload: DonorCreate, db: Session = Depends(get_db)) -> DonorResponse:
     """E-06: registrasi donatur. 409 bila email sudah terdaftar."""
-    existing = db.query(Donor).filter(Donor.email == payload.email).first()
+    existing = _find_by_email(db, payload.email)
     if existing is not None:
         raise HTTPException(status_code=409, detail="EMAIL_ALREADY_EXISTS")
 
     donor = Donor(
         name=payload.name,
-        email=payload.email,
+        email=payload.email.strip(),
+        password_hash=hash_password(payload.password) if payload.password else None,
         preferred_species=payload.preferred_species,
         preferred_cause=payload.preferred_cause,
     )
@@ -47,6 +64,39 @@ def create_donor(payload: DonorCreate, db: Session = Depends(get_db)) -> DonorRe
     db.refresh(donor)
     logger.info("Donor created: id=%s email=%s", donor.id, donor.email)
     return _to_response(donor, donation_count=0)
+
+
+@router.post("/login", response_model=DonorResponse)
+def login_donor(payload: DonorLogin, db: Session = Depends(get_db)) -> DonorResponse:
+    """Login donatur dengan email + password. 404/401 bila gagal."""
+    donor = _find_by_email(db, payload.email)
+    if donor is None:
+        raise HTTPException(status_code=404, detail="DONOR_NOT_FOUND")
+    if not donor.password_hash:
+        raise HTTPException(status_code=401, detail="NO_PASSWORD_SET")
+    if not verify_password(payload.password, donor.password_hash):
+        raise HTTPException(status_code=401, detail="INVALID_PASSWORD")
+
+    donation_count = (
+        db.query(Donation).filter(Donation.donor_id == donor.id).count()
+    )
+    return _to_response(donor, donation_count=donation_count)
+
+
+@router.post("/reset-password", response_model=DonorResponse)
+def reset_password(
+    payload: DonorPasswordReset, db: Session = Depends(get_db)
+) -> DonorResponse:
+    """Reset password donatur (mode demo: tanpa verifikasi email)."""
+    donor = _find_by_email(db, payload.email)
+    if donor is None:
+        raise HTTPException(status_code=404, detail="DONOR_NOT_FOUND")
+
+    donor.password_hash = hash_password(payload.new_password)
+    db.commit()
+    db.refresh(donor)
+    logger.info("Donor password reset: id=%s email=%s", donor.id, donor.email)
+    return _to_response(donor)
 
 
 @router.get("/{donor_id}", response_model=DonorResponse)

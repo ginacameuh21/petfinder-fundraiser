@@ -238,16 +238,36 @@ class PawFundClient:
         self,
         name: str,
         email: str,
+        password: Optional[str] = None,
         preferred_species: Optional[str] = None,
         preferred_cause: Optional[str] = None,
     ) -> Dict[str, Any]:
         body = {"name": name, "email": email}
+        if password:
+            body["password"] = password
         if preferred_species:
             body["preferred_species"] = preferred_species
         if preferred_cause:
             body["preferred_cause"] = preferred_cause
         r = self._client.post("/api/donors", json=body)
         if r.status_code != 201:
+            self._handle_error(r)
+        return r.json()
+
+    def login_donor(self, email: str, password: str) -> Dict[str, Any]:
+        r = self._client.post(
+            "/api/donors/login", json={"email": email, "password": password}
+        )
+        if r.status_code != 200:
+            self._handle_error(r)
+        return r.json()
+
+    def reset_donor_password(self, email: str, new_password: str) -> Dict[str, Any]:
+        r = self._client.post(
+            "/api/donors/reset-password",
+            json={"email": email, "new_password": new_password},
+        )
+        if r.status_code != 200:
             self._handle_error(r)
         return r.json()
 

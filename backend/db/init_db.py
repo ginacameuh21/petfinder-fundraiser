@@ -22,6 +22,22 @@ def db_path() -> str:
     return url.split("sqlite:///")[-1] if url.startswith("sqlite") else url
 
 
+def _ensure_columns() -> None:
+    """Migrasi ringan: tambahkan kolom baru pada tabel lama tanpa merusak data.
+
+    ``create_all`` hanya membuat tabel yang belum ada — tabel `donors` dari
+    deploy lama tidak otomatis mendapat kolom `password_hash`, sehingga perlu
+    `ALTER TABLE ADD COLUMN` bila kolomnya belum ada.
+    """
+    with engine.connect().execution_options(isolation_level="AUTOCOMMIT") as conn:
+        cols = {
+            row[1]
+            for row in conn.exec_driver_sql("PRAGMA table_info(donors)").fetchall()
+        }
+        if cols and "password_hash" not in cols:
+            conn.exec_driver_sql("ALTER TABLE donors ADD COLUMN password_hash TEXT")
+
+
 def init_db() -> None:
     Path(db_path()).parent.mkdir(parents=True, exist_ok=True)
 
@@ -31,6 +47,8 @@ def init_db() -> None:
     with engine.connect().execution_options(isolation_level="AUTOCOMMIT") as conn:
         conn.exec_driver_sql("PRAGMA journal_mode=WAL")
         conn.exec_driver_sql("PRAGMA foreign_keys=ON")
+
+    _ensure_columns()
 
     print(f"Database initialized at {db_path()}")
 

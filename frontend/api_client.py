@@ -82,14 +82,47 @@ def absolute_url(path: str) -> str:
     return f"{api_base_url().rstrip('/')}{path}"
 
 
-@st.cache_resource(show_spinner="Memuat model ML & database (sekali saja)...")
-def _get_inprocess_client():
-    """Buat TestClient ASGI sekali per proses (mode in-process).
+def _backend_fingerprint() -> str:
+    """Sidik jari kode backend dari disk (mtime + ukuran tiap file .py).
 
-    Lifespan FastAPI dijalankan → init_db + auto-seed + muat model ML, dan
-    sengaja dibiarkan hidup selama aplikasi berjalan.
+    Dipakai untuk mendeteksi deploy baru. Streamlit me-reload modul frontend saat
+    file berubah, tetapi modul `backend.*` yang sudah masuk `sys.modules` tidak
+    ikut dimuat ulang → rute baru (mis. /api/donors/login) tidak muncul. Dengan
+    membandingkan sidik jari, kita bisa memuat ulang kode backend secara paksa.
+    """
+    import hashlib
+
+    digest = hashlib.sha256()
+    backend_dir = _REPO_ROOT / "backend"
+    try:
+        for path in sorted(backend_dir.rglob("*.py")):
+            stat = path.stat()
+            digest.update(path.as_posix().encode())
+            digest.update(f"{stat.st_mtime_ns}:{stat.st_size}".encode())
+    except OSError:
+        return "unknown"
+    return digest.hexdigest()
+
+
+@st.cache_resource(show_spinner="Memuat model ML & database (sekali saja)...")
+def _build_inprocess_client(fingerprint: str):
+    """Buat TestClient ASGI (mode in-process), di-key oleh sidik jari kode backend.
+
+    Ketika `fingerprint` berubah (deploy baru), entri cache lama tidak dipakai dan
+    fungsi ini berjalan lagi: modul `backend`/`ml_model` lama dibuang dari
+    `sys.modules` lalu diimpor ulang dari disk → rute terbaru selalu aktif tanpa
+    restart proses. Lifespan FastAPI dijalankan sekali (init_db + seed + muat model).
     """
     os.environ["PAWFUND_INPROCESS"] = "1"  # WAJIB di-set sebelum import backend.main
+    for name in [
+        n
+        for n in list(sys.modules)
+        if n == "backend"
+        or n.startswith("backend.")
+        or n == "ml_model"
+        or n.startswith("ml_model.")
+    ]:
+        del sys.modules[name]
     from starlette.testclient import TestClient
 
     from backend.main import app
@@ -97,6 +130,10 @@ def _get_inprocess_client():
     client = TestClient(app)
     client.__enter__()  # jalankan lifespan; tidak di-exit
     return client
+
+
+def _get_inprocess_client():
+    return _build_inprocess_client(_backend_fingerprint())
 
 
 class APIError(Exception):
@@ -381,10 +418,15 @@ class PawFundClient:
 def get_client() -> "PawFundClient":
     import streamlit as st
 
-    # Recreate bila kelas berubah (mis. modul di-reload setelah deploy) agar
-    # objek tidak memegang identitas kelas lama → mencegah `except APIError` gagal.
+    # Buat ulang client bila: (a) kelasnya berubah (modul di-reload), atau
+    # (b) kode backend di disk berubah (deploy baru) → memaksa memuat ulang backend.
+    fingerprint = _backend_fingerprint() if is_inprocess() else None
     client = st.session_state.get("api_client")
-    if not isinstance(client, PawFundClient):
+    if (
+        not isinstance(client, PawFundClient)
+        or st.session_state.get("api_client_fingerprint") != fingerprint
+    ):
         client = PawFundClient()
         st.session_state.api_client = client
+        st.session_state.api_client_fingerprint = fingerprint
     return client

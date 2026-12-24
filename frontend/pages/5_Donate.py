@@ -74,77 +74,80 @@ except APIError as e:
 # =========================================================================
 st.markdown("### Your selected pet")
 
-card_col, _ = st.columns([1, 1])
+card_col, form_col = st.columns(2)
+
 with card_col:
     pet_card(pet, key_prefix="donate")
 
-# Check if pet is already funded
-if pet.get("status") == "funded":
-    st.warning("🎉 This pet is already fully funded! Choose another pet from the catalog.")
-    if st.button("→ Browse other pets"):
-        st.switch_page("pages/2_Catalog.py")
-    st.stop()
+    # Check if pet is already funded
+    if pet.get("status") == "funded":
+        st.warning(
+            "🎉 This pet is already fully funded! Choose another pet from the catalog."
+        )
+        if st.button("→ Browse other pets"):
+            st.switch_page("pages/2_Catalog.py")
+        st.stop()
 
 # =========================================================================
 # Donation form
 # =========================================================================
-st.markdown("---")
-st.markdown("### Donation details")
+with form_col:
+    st.markdown("### Donation details")
 
-payment_method = st.selectbox(
-    "Payment method",
-    options=["wallet", "btc_sim"],
-    index=0,
-    help="wallet = simulated MYR transfer; btc_sim = simulated Bitcoin (no real BTC)",
-)
-
-if payment_method == "btc_sim":
-    st.warning(
-        "⚠️ **BTC Simulation** — No real Bitcoin will be sent. "
-        "A dummy BTC address will be generated for demonstration. "
-        "This is a proof-of-concept for accepting Bitcoin donations; "
-        "a production system would integrate a real payment processor."
+    payment_method = st.selectbox(
+        "Payment method",
+        options=["wallet", "btc_sim"],
+        index=0,
+        help="wallet = simulated MYR transfer; btc_sim = simulated Bitcoin (no real BTC)",
     )
-    st.info("BTC donations support RM1–RM100 (larger than wallet's RM1–RM5).")
 
-with st.form("donation_form", clear_on_submit=False):
-    if payment_method == "wallet":
-        amount = st.number_input(
-            "Donation amount (RM)",
-            min_value=1.0,
-            max_value=5.0,
-            value=5.0,
-            step=1.0,
-            help="Micro-donation: RM1 to RM5 per transaction (spec §B3)",
+    if payment_method == "btc_sim":
+        st.warning(
+            "⚠️ **BTC Simulation** — No real Bitcoin will be sent. "
+            "A dummy BTC address will be generated for demonstration. "
+            "This is a proof-of-concept for accepting Bitcoin donations; "
+            "a production system would integrate a real payment processor."
         )
-    else:
-        amount = st.number_input(
-            "BTC donation amount (RM equivalent)",
-            min_value=1.0,
-            max_value=100.0,
-            value=5.0,
-            step=1.0,
-            key="btc_amount",
+        st.info("BTC donations support RM1–RM100 (larger than wallet's RM1–RM5).")
+
+    with st.form("donation_form", clear_on_submit=False):
+        if payment_method == "wallet":
+            amount = st.number_input(
+                "Donation amount (RM)",
+                min_value=1.0,
+                max_value=5.0,
+                value=5.0,
+                step=1.0,
+                help="Micro-donation: RM1 to RM5 per transaction (spec §B3)",
+            )
+        else:
+            amount = st.number_input(
+                "BTC donation amount (RM equivalent)",
+                min_value=1.0,
+                max_value=100.0,
+                value=5.0,
+                step=1.0,
+                key="btc_amount",
+            )
+            st.caption(f"≈ {amount / 300000:.8f} BTC (at fixed rate RM300,000/BTC)")
+
+        note = st.text_area(
+            "Personal message (optional)",
+            placeholder="e.g. 'Semoga cepat sembuh!' or 'Wishing you a happy home'",
+            max_chars=200,
+            height=80,
         )
-        st.caption(f"≈ {amount / 300000:.8f} BTC (at fixed rate RM300,000/BTC)")
 
-    note = st.text_area(
-        "Personal message (optional)",
-        placeholder="e.g. 'Semoga cepat sembuh!' or 'Wishing you a happy home'",
-        max_chars=200,
-        height=80,
-    )
+        st.markdown(
+            "**Important (escrow simulation):** "
+            "Your donation will enter **escrow** (status=held). "
+            "The shelter decides when to release funds (per spec §5.3). "
+            "Only after release does `raised_amount` increase."
+        )
 
-    st.markdown(
-        "**Important (escrow simulation):** "
-        "Your donation will enter **escrow** (status=held). "
-        "The shelter decides when to release funds (per spec §5.3). "
-        "Only after release does `raised_amount` increase."
-    )
-
-    submit = st.form_submit_button(
-        "💝 Submit Donation", use_container_width=True, type="primary"
-    )
+        submit = st.form_submit_button(
+            "💝 Submit Donation", use_container_width=True, type="primary"
+        )
 
 # =========================================================================
 # Handle submission — BTC branch (E-14)

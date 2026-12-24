@@ -112,6 +112,8 @@ if not items:
 # =========================================================================
 st.markdown(f"**Found {len(items)} matches** — sorted by match_score (best first)")
 
+grid_cols = st.columns(2)
+slot = 0
 for idx, item in enumerate(items, 1):
     pet_id = item["pet_id"]
 
@@ -121,8 +123,7 @@ for idx, item in enumerate(items, 1):
     except APIError:
         continue
 
-    col_card, _ = st.columns([1, 1])
-    with col_card:
+    with grid_cols[slot % 2]:
         pet_card(
             pet,
             show_actions=True,
@@ -131,6 +132,7 @@ for idx, item in enumerate(items, 1):
             match_score=item.get("match_score"),
             reason=item.get("reason"),
         )
+    slot += 1
 
 # =========================================================================
 # Footer

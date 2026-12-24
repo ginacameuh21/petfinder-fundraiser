@@ -158,6 +158,21 @@ div[data-testid="stVerticalBlockBorderWrapper"]:hover {
   background: #F6F1EA; border-radius: 14px; padding: 52px 0;
   text-align: center; color: #B9AA98; font-weight: 600;
 }
+/* ---------------- Currency flags ---------------- */
+/* Bendera kecil di pemilih mata uang. Kontainer `st.container(key="pf_currency_list")`
+   mendapat kelas `.st-key-pf_currency_list`; aturan ini MENGALAHKAN aturan
+   stImage global di atas (width:100%) sehingga bendera tetap kecil. */
+[class*="st-key-pf_currency_list"] [data-testid="stImage"] { margin-bottom: 0 !important; }
+[class*="st-key-pf_currency_list"] [data-testid="stImage"] img {
+  width: 22px !important;
+  height: 15px !important;
+  border-radius: 2px !important;
+  object-fit: cover !important;
+  display: block !important;
+  margin-top: 5px;
+}
+/* Tombol fullscreen pada bendera tidak perlu (gambar dekoratif kecil). */
+[class*="st-key-pf_currency_list"] [data-testid="stImage"] button { display: none !important; }
 
 /* ---------------- Card typography ---------------- */
 .pf-card-head {

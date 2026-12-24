@@ -201,19 +201,18 @@ with form_col:
         st.session_state.currency = "MYR"
 
     st.caption("Currency — centang satu (dikonversi ke MYR saat submit).")
-    with st.container(height=260):
+    with st.container(height=260, key="pf_currency_list"):
         for _c in _ordered:
             _flag_col, _chk_col = st.columns([1, 6])
             with _flag_col:
                 _src = _flag_url(_c)
                 if _src:
-                    # Render lewat <img> HTML (bukan st.image) dengan ukuran eksplisit
-                    # agar tinggi gambar pasti terbaca oleh browser.
-                    st.markdown(
-                        f'<img src="{_src}" width="24" height="16" '
-                        'style="display:block;margin-top:6px;border-radius:2px;"/>',
-                        unsafe_allow_html=True,
-                    )
+                    # Pakai st.image (ELEMEN asli Streamlit), bukan HTML di
+                    # st.markdown: sanitizer Streamlit membuang tag/atribut HTML
+                    # sehingga bendera tak tampil. Ukuran kecil dipaksa lewat CSS
+                    # ber-scope `.st-key-pf_currency_list` (lihat components.py),
+                    # agar tidak ditimpa aturan stImage global `width:100%`.
+                    st.image(_src, width=22)
             with _chk_col:
                 st.checkbox(
                     _c,

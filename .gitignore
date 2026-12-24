@@ -26,6 +26,8 @@ data/uploads/*
 !data/uploads/rocky_1.jpg
 !data/uploads/coco_1.jpg
 !data/uploads/shadow_1.jpg
+# Foto latar hero halaman utama (dipakai frontend/components.py)
+!data/uploads/camp.jpeg
 data/tmp/
 
 # --- ML artifacts ---

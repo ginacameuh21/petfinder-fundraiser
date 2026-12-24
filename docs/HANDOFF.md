@@ -1,106 +1,107 @@
 # HANDOFF — PawFund (Micro-Donation Matching Engine)
 
-> Dokumen serah-terima untuk agen/sesi berikutnya. Tujuan: **melanjutkan tanpa mengulang pekerjaan**
-> yang sudah selesai. Terakhir diperbarui: 2026-12-21.
+> Dokumen serah-terima untuk agen/sesi berikutnya. Tujuan: **melanjutkan tanpa mengulang
+> pekerjaan** yang sudah selesai. Terakhir diperbarui: **2026-12-24**.
 
 - **Repo:** `https://github.com/ginacameuh21/petfinder-fundraiser.git` — branch `master`
-- **HEAD saat handoff:** `f3638fd` (working tree bersih)
+- **HEAD saat handoff:** `5a5205e` (working tree **bersih**, sudah di-push ke `origin/master`)
 - **Lokal:** `d:\petfinder-fundraiser\petfinder-fundraiser`
 - **Venv:** `.venv` (lokal Python 3.12; Streamlit Cloud memakai Python **3.11**)
 - **Status deploy:** LIVE di Streamlit Community Cloud (satu app, backend in-process)
+- **Remote aktif:** `ginacameuh21/petfinder-fundraiser`
 
 ---
 
 ## 1. Tujuan akhir yang akan dicapai
 
-Hackathon **PetFinder.my "AI Fur Good"**. Submission butuh 4 artefak:
+Hackathon **PetFinder.my "AI Fur Good"** — sistem fundraising digital bertenaga data science/ML.
+Deadline submission: **28 Feb 2027**. Submission = 1 Kaggle Writeup (≤1500 kata) + lampiran.
 
-| # | Artefak | Status |
-|---|---------|--------|
-| 1 | **URL live** yang bisa dites judge dengan input baru | ✅ SELESAI |
-| 2 | **Kaggle notebook** reproducible | ⬜ BELUM |
-| 3 | **Kaggle writeup** ≤1500 kata | ⬜ BELUM |
-| 4 | **Demo video** ≤3 menit | ⬜ BELUM |
+| # | Artefak | Status sekarang |
+|---|---------|-----------------|
+| 1 | **URL live** yang bisa dites judge dengan input baru | ✅ LIVE (Streamlit Cloud) |
+| 2 | **Kaggle notebook** reproducible (end-to-end) | 🟡 ADA (`notebooks/pawfund_kaggle.ipynb`) — belum dipoles/diverifikasi ulang |
+| 3 | **Kaggle writeup** ≤1500 kata | 🟡 ADA (`docs/writeup.md`) — **belum mencakup fitur baru** (gamifikasi, engagement/anti-abuse) |
+| 4 | **Demo video** ≤3 menit + Media Gallery (cover, screenshot) | ⬜ BELUM direkam (skrip ada di `docs/demo_video_script.md`) |
+| 5 | **Public GitHub** (kode di luar notebook) | ✅ Sudah online |
 
-Plus paket dokumentasi pendukung (README, cost, validation, security).
+**Rubrik penilaian (100 poin)** — acuan prioritas:
+Data Science & Modeling **30%** · Impact & Viability **30%** · Functionality & UX **20%** ·
+Operating Cost & Margin **10%** · Writeup & Demo Video **10%**.
+**Awards $5k:** Budget Deployment (biaya ~0) · Community Engagement (aksi terverifikasi + anti-bot) ·
+Premium Feature (fitur mikro berbayar untuk pet owner).
 
 ---
 
-## 2. Yang SUDAH dikerjakan
+## 2. Yang SUDAH dikerjakan (JANGAN diulang)
 
-### F0–F7 — Produk inti (SELESAI, 97 test lulus)
+### F0–F8-1 — Produk inti + deployment (SELESAI)
 
 | Fase | Isi | Commit |
 |------|-----|--------|
-| F0–F2 | Setup, dataset pipeline, model ML (MobileNetV3 vision + TF-IDF/LogisticRegression teks) | (histori) |
+| F0–F2 | Setup, pipeline dataset, model ML (MobileNetV3-small vision multi-head + TF-IDF/LogisticRegression teks) | (histori) |
 | F3 | Backend API: pets, scoring, donors | (histori) |
 | F4 | Donations + escrow (release/refund) | (histori) |
-| F5-1..F5-4 | Frontend Streamlit: upload, catalog, recommendations, donor + donate | `3cbdcbd`, `930dd8b` |
+| F5 | Frontend Streamlit: upload, catalog, recommendations, donor + donate | `3cbdcbd`, `930dd8b` |
 | F6 | Simulasi Bitcoin (E-14/E-15/E-16) | `1c14651` |
 | F7-1 | Safeguards: rate limit + fraud heuristic + access log | `3a2beb4` |
-| F7-3 | 8 E2E journey + benchmark + evidence | `2baecb1` |
+| F7-3 | E2E journey + benchmark + evidence | `2baecb1` |
+| F8-1 | Deployment prep + **Plan C** (1 app Streamlit, backend in-process) | `474fabd`, `4e87c3c`, `f3638fd` |
 
-### F8-1 — Deployment Prep (SELESAI)
+### Pekerjaan setelah F8-1 (SELESAI, sudah di-push)
 
-Commit `474fabd`:
-- `IP_BLOCK_THRESHOLD` 20 → 60 (ramah demo)
-- DB auto-seed saat lifespan startup (tabel + seed bila kosong)
-- Root endpoint `/` untuk health check platform
-- CORS `allow_origin_regex=r"https://.*\.streamlit\.app"`
-- `.gitignore`: un-ignore **4 model runtime** (~11 MB) — `vision_mobilenetv3_ft.pth`,
-  `tfidf_vectorizer.pkl`, `text_urgency_cls.pkl`, `text_tone_cls.pkl`
-- 5 foto seed di-commit: `data/uploads/{milo,bella,rocky,coco,shadow}.jpg`
+| Fitur | Isi | Commit |
+|-------|-----|--------|
+| **i18n** | Seluruh teks UI → **bahasa Inggris** (tanpa teks Indonesia di UI) | `7270a1b` |
+| **UI flags** | Frame bendera dihapus; daftar bendera bisa dilipat (`st.expander`) | `868fdc6`, `2b02767` |
+| **Gamifikasi donatur** | Poin (`10/donasi + 5/RM`), bintang 1–5 (Newcomer→Legend), kartu badge + progress bar, **leaderboard donatur** | `0254b80` |
+| **Community Engagement + anti-abuse** | Aksi terverifikasi (share pet / lengkapi profil / donasi berulang) → **dana sponsor** (simulasi, pool RM500) + poin; filter anti-abuse berlapis; audit `credited`/`rejected` | `5a5205e` |
 
-### F8-1 deviasi — Plan C: "satu app Streamlit, backend in-process" (SELESAI)
+Rincian commit terakhir (`5a5205e`) — 10 file, +562/−17:
+`backend/db/models.py` (`EngagementEvent`), `backend/services/engagement.py`,
+`backend/routers/engagement.py`, `backend/schemas/engagement.py`, `backend/main.py` (registrasi router),
+`backend/services/gamification.py` (poin engagement masuk total+leaderboard),
+`backend/schemas/donors.py` + `backend/routers/donors.py` (`engagement_points`),
+`frontend/api_client.py` (`record_engagement`/`get_engagement_summary`),
+`frontend/pages/3_Donor_Profile.py` (kartu 🌱 Community Engagement).
 
-**Alasan:** HF Spaces sejak 2026 mewajibkan **PRO $9/bln** untuk Docker & Gradio; hanya *Static*
-yang gratis (tidak bisa menjalankan Python). Solusi: backend FastAPI dijalankan **di dalam proses
-app Streamlit** via `starlette.testclient.TestClient` → tetap **$0**, satu platform.
+### Dokumentasi yang SUDAH ada
 
-Commit `4e87c3c` + `f3638fd`:
+`docs/spec.md`, `docs/architecture.md` (sudah **Plan C / in-process**, §11 keputusan deploy),
+`docs/deploy.md`, `docs/cost.md` (klaim biaya $0), `docs/writeup.md` (draft), `docs/tasks.md`,
+`docs/demo_video_script.md` (skrip narasi 3 menit), `README.md` (root),
+`docs/evidence/{benchmark,rate_limit_loop,api_flow}.txt`.
 
-| File | Perubahan |
-|------|-----------|
-| `frontend/api_client.py` | Deteksi mode otomatis (ada `PAWFUND_API_URL` → HTTP; kosong → in-process). Resolusi config **lazy**. Repo root ditambahkan ke `sys.path`. |
-| `backend/main.py` | `IPBlockMiddleware` dinonaktifkan saat env `PAWFUND_INPROCESS=1` |
-| `frontend/components.py` | Baru: `photo_source()` + `render_photo()` → baca foto dari `data/uploads/` (bukan URL) |
-| `frontend/pages/1..6` | Ganti `photo_url_full` → `render_photo` |
-| `requirements.txt` | Pin `torch==2.5.1+cpu`, `torchvision==0.20.1+cpu` + `--extra-index-url .../whl/cpu` |
-| `.streamlit/config.toml` | BARU — tema terang (`base = "light"`) |
-| `docs/deploy.md`, `.env.example` | Ditulis ulang untuk 1 app |
-| `Dockerfile`, `.dockerignore` | **DIHAPUS** |
+### Verifikasi terakhir yang dijalankan
 
-### Verifikasi terakhir (dijalankan di HEAD `f3638fd`)
-
-- `.venv\Scripts\python.exe -m pytest -q` → **97 passed, 1 skipped** (155 s)
-- 1 skip = `tests/test_f7_1.py::test_ip_block_after_threshold` (`@pytest.mark.skipif(True, ...)`, sengaja)
-- AppTest `frontend/app.py` → **0 exception**, "Backend online — models loaded", tanpa error UI
-- `python -m streamlit run frontend/app.py` → HTTP 200
-- Evidence: `docs/evidence/{benchmark,rate_limit_loop,api_flow}.txt`
-
-Benchmark F7-3 (dari evidence): `GET /api/health` p50 3.45 ms · `GET /api/pets` 5.87 ms ·
-`GET /api/pets/{id}` 4.61 ms · `GET /api/recommendations` 12.37 ms.
+- HEAD `f3638fd`: `.venv\Scripts\python.exe -m pytest -q` → **97 passed, 1 skipped** (155 s).
+  1 skip = `tests/test_f7_1.py::test_ip_block_after_threshold` (sengaja, `skipif(True)`).
+- Commit `5a5205e` (sesi ini) — `py_compile` OK untuk semua file yang diubah; TestClient
+  membuktikan: `share_pet` credited (+5 / RM0.50), duplikat → `rejected DUPLICATE`,
+  `complete_profile` credited (+10), summary `verified_actions=2, blocked_actions=1,
+  sponsor_funds=1.50, pool_left=498.50`, donor `points=15, engagement_points=15`.
+  AppTest halaman Donor Profile → **0 exception**.
 
 ---
 
-## 3. Yang BELUM dikerjakan
+## 3. Yang BELUM dikerjakan (lanjutkan dari sini)
 
-| ID | Tugas | Output | Prioritas |
+Urutan 4 workstream yang **sudah disepakati dengan user**:
+
+| WS | Tugas | Output | Prioritas |
 |----|-------|--------|-----------|
-| **F8-2** | Docs package | `README.md` (root, **belum ada**), `docs/cost.md`, `docs/validation.md`, `docs/security.md` | 🟡 HIGH |
-| **T-803** | Update `docs/spec.md` + `docs/architecture.md` dengan keputusan final | `docs/` | bagian F8-2 |
-| **T-802** | Seed demo 1 perintah | `scripts/demo_seed.py` (**belum ada**; folder `scripts/` **sudah ada** — isi: `benchmark.py`, `rate_limit_loop.py`, `api_flow.py`) | opsional |
-| **F8-3** | Kaggle notebook reproducible | `notebooks/*.ipynb` (belum ada) | 🔴 REQUIRED |
-| **F8-4** | Kaggle writeup ≤1500 kata | — | 🔴 REQUIRED |
-| **F8-5** | Demo video ≤3 menit | — | 🔴 REQUIRED |
+| **WS1** | Community Engagement + anti-abuse | ✅ **SELESAI** (`5a5205e`) | — |
+| **WS2** | **AI Profile/Poster Writer** — fitur premium mikro berbayar untuk pet owner (generate deskripsi/poster hewan) | halaman + endpoint + model pemakaian ulang | 🔴 HIGH (Premium Feature Award) |
+| **WS3** | Perkuat notebook & validasi ML | `notebooks/pawfund_kaggle.ipynb` (baseline, metrik, error analysis) | 🔴 HIGH (DS&Modeling 30%) |
+| **WS4** | Polish demo & writeup | `docs/writeup.md` + Media Gallery + demo video | 🔴 REQUIRED |
+| — | (opsional) `docs/validation.md` & `docs/security.md` | `docs/` | 🟡 LOW |
 
-**Spesifik T-803 (agar tidak salah arah):**
-- `docs/architecture.md` §1 baris ~27–28 masih menulis *"Streamlit hanya berbicara dengan FastAPI
-  melalui HTTP"* → perbarui: default kini **in-process**, HTTP hanya mode opsional.
-- §10 "Static Files (penyajian foto)" → frontend kini membaca file lokal dari `data/uploads/`,
-  bukan via HTTP static.
-- Tambahkan bagian keputusan deploy: **1 app Streamlit Cloud**, Docker/HF Spaces dibatalkan (+alasan).
-- `docs/spec.md` baris 6 masih menulis *"**Status:** Fase Perencanaan (belum menulis kode)"* → sudah tidak akurat, perbarui.
+Catatan penting:
+- **`docs/writeup.md` belum menyebut gamifikasi & community engagement** — harus ditambahkan,
+  termasuk anti-abuse (dedupe, cap/donor, cap/klien via hash IP, pool terbatas) untuk
+  **Community Engagement Award**, dan klaim biaya ~0 untuk **Budget Deployment Award**.
+- **Belum ada evidence anti-abuse engagement** (mis. `docs/evidence/engagement_abuse.txt`).
+  Contoh sudah terbukti di log TestClient; tinggal dipindah ke file evidence.
 
 ---
 
@@ -109,42 +110,45 @@ Benchmark F7-3 (dari evidence): `GET /api/health` p50 3.45 ms · `GET /api/pets`
 | # | Kendala | Detail & solusi |
 |---|---------|-----------------|
 | 1 | **Policy HF Spaces 2026** | Docker & Gradio wajib PRO ($9/bln); hanya Static gratis → memaksa Plan C. **Jangan kembalikan rencana HF Spaces.** |
-| 2 | **`streamlit.exe` diblokir** Windows Application Control | Selalu pakai `python -m streamlit run ...`. |
+| 2 | **`streamlit.exe` diblokir** Windows Application Control | Selalu pakai `.\.venv\Scripts\python.exe -m streamlit run frontend/app.py`. |
 | 3 | **`psutil` tidak terinstall** | Ukur memori via `Get-Process -Id <pid> \| Select WorkingSet64,PeakWorkingSet64`. |
 | 4 | **`docs/tasks.md` checkbox STALE** | F1–F7 masih `⬜` padahal selesai. Jangan percaya centang di file itu; percaya commit + pytest. |
-| 5 | **Test F5-2/3/4 kini benar-benar jalan** | Dulu di-skip ("Backend not running"). Karena `api_client` fallback in-process, `_backend_up()` selalu True → AppTest mengeksekusi FastAPI in-process saat collection. Test jadi lebih lama. |
-| 6 | **Gotcha Streamlit (jangan diregresi)** | (a) `st.set_page_config` **harus** perintah Streamlit pertama di tiap halaman. (b) Jangan sentuh `st.secrets` saat modul di-import — pakai `load_if_toml_exists()`. (c) `frontend/api_client.py` **wajib** tetap menambahkan repo root ke `sys.path`, kalau tidak Streamlit Cloud gagal `ModuleNotFoundError: backend`. |
-| 7 | Sisa lokal (gitignored, aman) | `data/uploads/` berisi ~700 gambar hasil test; `data/pawfund.db` berisi **839 pets / 818 donors** (diverifikasi ulang 2026-12-21). Tidak masuk git. |
-| 8 | Sisa waktu | ~2,5 bulan dari Des 2026. |
+| 5 | **Test F5-2/3/4 benar-benar jalan** | Karena `api_client` fallback in-process, `_backend_up()` selalu True → AppTest mengeksekusi FastAPI in-process saat collection (test lambat). |
+| 6 | **Gotcha Streamlit (jangan diregresi)** | (a) `st.set_page_config` **harus** perintah Streamlit pertama di tiap halaman. (b) Jangan sentuh `st.secrets` saat modul di-import — pakai `load_if_toml_exists()`. (c) `frontend/api_client.py` **wajib** tetap menambahkan repo root ke `sys.path`. |
+| 7 | **Stale DB lokal (gitignored, aman)** | `data/pawfund.db` berisi ~255 pets / ~255 donors hasil test. Tidak masuk git. |
+| 8 | **Stale local HEAD vs remote** | Selalu `git fetch` dulu; remote = `ginacameuh21/petfinder-fundraiser`, branch `master`. |
+| 9 | Sisa waktu | ~2 bulan dari Des 2026 sampai deadline 28 Feb 2027. |
 
 ---
 
-## 5. Langkah berikutnya
+## 5. Langkah berikutnya (urutan yang direkomendasikan)
 
-1. **F8-2** — buat `README.md` (root), `docs/cost.md`, `docs/validation.md`, `docs/security.md`.
-   Data siap pakai: benchmark F7-3, 97 passed/1 skipped, 8 E2E journey, safeguards §9.
-2. **T-803** — edit `docs/architecture.md` §1/§10 + tambahkan bagian deploy (Plan C).
-3. **T-802** (opsional) — `scripts/demo_seed.py`.
-4. **F8-3** — notebook Kaggle: reproduksi dari `data/make_splits.py` + `ml_model/` + training.
-5. **F8-4** — writeup ≤1500 kata (sertakan URL live + benchmark + cost $0).
-6. **F8-5** — video demo ≤3 menit (upload pet → skor → katalog → rekomendasi → donate → release escrow).
+1. **WS2 — AI Profile/Poster Writer**: halaman baru (mis. `frontend/pages/7_Pet_Writer.py`) +
+   endpoint backend, memakai ulang model teks/vision yang sudah ada (biaya ~0). Model monetisasi:
+   mikro-pembayaran (simulasi) untuk generate deskripsi/poster berkualitas.
+2. **WS3 — notebook**: pastikan `notebooks/pawfund_kaggle.ipynb` end-to-end (seed 42, split
+   stratified, macro-F1 / RMSE + baseline, error analysis).
+3. **WS4 — writeup & demo**: perbarui `docs/writeup.md` (tambah gamifikasi + engagement +
+   angka biaya), susun Media Gallery, rekam video sesuai `docs/demo_video_script.md`.
+4. Tambah evidence anti-abuse engagement ke `docs/evidence/`.
+5. **Commit + push** hanya bila user meminta.
 
 **Perintah verifikasi cepat:**
 
 ```powershell
 cd d:\petfinder-fundraiser\petfinder-fundraiser
-.\.venv\Scripts\python.exe -m pytest -q     # harapan: 97 passed, 1 skipped
-python -m streamlit run frontend/app.py      # harapan: "Backend online"
-git log --oneline -3                         # harapan: HEAD = f3638fd
+.\.venv\Scripts\python.exe -m pytest -q          # harapan: 97 passed, 1 skipped
+.\.venv\Scripts\python.exe -m streamlit run frontend/app.py   # harapan: "Backend online"
+git log --oneline -3                              # harapan: HEAD = 5a5205e
 ```
 
 ---
 
 ## 6. Jangan dilakukan (biar tidak mengulang)
 
-- ❌ Membuat Space HF / menambah kembali `Dockerfile` — sudah dibatalkan secara sadar.
+- ❌ Membuat Space HF / menambah kembali `Dockerfile` — sudah dibatalkan secara sadar (Plan C).
 - ❌ Menjalankan `uvicorn` untuk mode normal — backend berjalan in-process.
 - ❌ Menyentuh `st.secrets` di level import, atau menaruh perintah Streamlit sebelum `st.set_page_config`.
 - ❌ Menghapus `sys.path.insert(repo_root)` di `frontend/api_client.py`.
-- ❌ Mengubah logika endpoint bisnis — semuanya sudah lulus test.
+- ❌ Mengerjakan ulang UI flags / i18n / gamifikasi / community engagement — semua **sudah selesai**.
 - ❌ Commit/push tanpa permintaan eksplisit dari user.

@@ -63,14 +63,9 @@ _CURRENCY_COUNTRY = {
 
 
 def _flag_url(code: str) -> str | None:
-    """URL gambar bendera (PNG, flagcdn.com — gratis) untuk kode mata uang; None bila tak dipetakan."""
+    """URL gambar bendera (PNG, resolusi kecil) untuk kode mata uang; None bila tak dipetakan."""
     country = _CURRENCY_COUNTRY.get(code)
-    return f"https://flagcdn.com/w40/{country.lower()}.png" if country else None
-
-
-def _set_currency(code: str) -> None:
-    """Callback tombol grid bendera: simpan mata uang terpilih ke session state."""
-    st.session_state.currency = code
+    return f"https://flagcdn.com/w20/{country.lower()}.png" if country else None
 
 
 st.set_page_config(page_title="Donate · PawFund", page_icon="💝", layout="wide")
@@ -179,37 +174,30 @@ with form_col:
         )
         st.info("BTC donations support RM1–RM100 (larger than wallet's RM1–RM5).")
 
-    # Pilih mata uang asli donasi. Bendera dirender sebagai gambar PNG kecil
-    # (flagcdn.com — gratis) di grid tombol agar ukurannya pas dan tampil di
-    # semua browser (emoji bendera tidak didukung font bawaan Windows). Donasi
-    # mata uang asing dikonversi ke MYR memakai kurs saat donasi dikirim,
-    # lalu disimpan basis RM.
+    # Pilih mata uang asli donasi lewat tabel bergambar (bendera PNG) agar tampil
+    # di semua browser. Donasi dalam mata uang asing dikonversi ke MYR memakai
+    # kurs yang berlaku saat donasi dikirim, lalu disimpan basis RM.
+    currency_codes = ["MYR"] + sorted(c for c in currencies if c != "MYR")
     _popular = [
         "MYR", "USD", "SGD", "EUR", "GBP", "JPY", "CNY", "AUD",
         "INR", "IDR", "THB", "PHP", "VND", "KRW", "HKD", "TWD",
     ]
-    _popular = [c for c in _popular if c in currencies]
-    if st.session_state.get("currency") not in currencies:
-        st.session_state.currency = "MYR"
-
-    st.caption("Currency — klik bendera untuk memilih (dikonversi ke MYR saat submit).")
-    _grid_cols = st.columns(4)
-    for _i, _c in enumerate(_popular):
-        with _grid_cols[_i % 4]:
-            _flag = _flag_url(_c)
-            if _flag:
-                st.image(_flag, width=20)
-            st.button(
-                _c,
-                key=f"pf_cur_{_c}",
-                use_container_width=True,
-                type="primary" if st.session_state.currency == _c else "secondary",
-                on_click=_set_currency,
-                args=(_c,),
-            )
-    st.selectbox("Currency (daftar lengkap)", options=sorted(currencies), key="currency")
-
-    currency = st.session_state.currency
+    _ordered = [c for c in _popular if c in currency_codes] + [
+        c for c in currency_codes if c not in _popular
+    ]
+    st.caption("Currency — klik baris untuk memilih (dikonversi ke MYR saat submit).")
+    _event = st.dataframe(
+        {"Flag": [_flag_url(c) for c in _ordered], "Currency": _ordered},
+        column_config={"Flag": st.column_config.ImageColumn("Flag", width="small")},
+        hide_index=True,
+        use_container_width=True,
+        height=240,
+        on_select="rerun",
+        selection_mode="single-row",
+        key="pf_currency_picker",
+    )
+    _selected_rows = _event.selection.rows
+    currency = _ordered[_selected_rows[0]] if _selected_rows else "MYR"
     rate = float(currencies.get(currency) or 1.0)  # MYR per 1 unit `currency`
 
     # Nominal dalam mata uang terpilih, setara rentang RM di atas.

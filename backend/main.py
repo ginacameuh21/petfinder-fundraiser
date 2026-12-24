@@ -226,6 +226,7 @@ from backend.routers import (  # noqa: E402
     btc,
     donations,
     donors,
+    engagement,
     fx,
     pets,
     recommendations,
@@ -237,6 +238,7 @@ app.include_router(recommendations.router)
 app.include_router(donations.router)
 app.include_router(btc.router)  # E-14..E-16 (BTC simulation)
 app.include_router(fx.router)  # kurs mata uang (donasi multi-currency)
+app.include_router(engagement.router)  # community engagement → funding
 
 
 @app.get("/", tags=["health"])

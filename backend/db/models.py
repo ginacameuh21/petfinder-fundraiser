@@ -183,3 +183,56 @@ class Donation(Base):
         Index("idx_donations_status", "status"),
         {"sqlite_autoincrement": True},
     )
+
+
+class EngagementEvent(Base):
+    """Aksi komunitas terverifikasi donatur → dana sponsor + poin.
+
+    Setiap baris adalah SATU percobaan aksi (baik `credited` maupun `rejected`)
+    agar filter anti-abuse dapat diaudit. Hanya baris `credited` yang menambah
+    dana sponsor dan poin. `contribution_myr` adalah dana sponsor (simulasi) yang
+    dibukukan ke `pets.raised_amount` bila aksi terkait hewan.
+    """
+
+    __tablename__ = "engagement_events"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    donor_id: Mapped[int] = mapped_column(
+        ForeignKey("donors.id", ondelete="RESTRICT"), nullable=False
+    )
+    pet_id: Mapped[int | None] = mapped_column(
+        ForeignKey("pets.id", ondelete="RESTRICT"), nullable=True
+    )
+    action_type: Mapped[str] = mapped_column(Text, nullable=False)
+    contribution_myr: Mapped[float] = mapped_column(
+        REAL, nullable=False, default=0.0, server_default="0"
+    )
+    points: Mapped[int] = mapped_column(
+        Integer, nullable=False, default=0, server_default="0"
+    )
+    status: Mapped[str] = mapped_column(
+        Text, nullable=False, default="credited", server_default="credited"
+    )
+    reject_reason: Mapped[str | None] = mapped_column(Text, nullable=True)
+    # Bukti anti-abuse: hash IP klien (bukan IP mentah) untuk cap per-klien.
+    client_key: Mapped[str | None] = mapped_column(Text, nullable=True)
+    created_at: Mapped[str] = mapped_column(
+        Text, nullable=False, server_default=_now_default()
+    )
+
+    __table_args__ = (
+        CheckConstraint(
+            "action_type IN ('share_pet','complete_profile','recurring_donation')",
+            name="ck_engagement_action_type",
+        ),
+        CheckConstraint(
+            "status IN ('credited','rejected')", name="ck_engagement_status"
+        ),
+        CheckConstraint(
+            "contribution_myr >= 0", name="ck_engagement_contribution"
+        ),
+        CheckConstraint("points >= 0", name="ck_engagement_points"),
+        Index("idx_engagement_donor", "donor_id"),
+        Index("idx_engagement_created", "created_at"),
+        {"sqlite_autoincrement": True},
+    )

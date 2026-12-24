@@ -347,6 +347,28 @@ class PawFundClient:
             self._handle_error(r)
         return r.json()
 
+    # --- Community engagement (aksi terverifikasi → dana sponsor) ---
+    def record_engagement(
+        self, donor_id: int, action_type: str, pet_id: Optional[int] = None
+    ) -> Dict[str, Any]:
+        """Rekam aksi komunitas terverifikasi; hasil credited/rejected."""
+        body: Dict[str, Any] = {"donor_id": donor_id, "action_type": action_type}
+        if pet_id is not None:
+            body["pet_id"] = pet_id
+        r = self._client.post("/api/engagement/actions", json=body)
+        if r.status_code != 200:
+            self._handle_error(r)
+        return r.json()
+
+    def get_engagement_summary(self, donor_id: int) -> Dict[str, Any]:
+        """Ringkasan engagement donatur + sisa pool dana sponsor."""
+        r = self._client.get(
+            "/api/engagement/summary", params={"donor_id": donor_id}
+        )
+        if r.status_code != 200:
+            self._handle_error(r)
+        return r.json()
+
     # --- Recommendations ---
     def get_recommendations(
         self,

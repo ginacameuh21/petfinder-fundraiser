@@ -42,6 +42,7 @@ def _to_response(
         created_at=donor.created_at,
         donation_count=donation_count,
         points=gam.get("points", 0),
+        engagement_points=gam.get("engagement_points", 0),
         stars=gam.get("stars", 0),
         level_label=gam.get("level_label"),
         counted_donations=gam.get("counted_donations"),

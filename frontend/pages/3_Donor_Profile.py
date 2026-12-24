@@ -250,6 +250,101 @@ with tab_view:
             donor_badge_card(donor)
 
             st.markdown("---")
+            st.markdown("#### 🌱 Community Engagement")
+            st.caption(
+                "Verified community actions unlock sponsor funds for the pets "
+                "(simulated) and earn bonus points — protected by anti-abuse filters."
+            )
+
+            try:
+                eng = client.get_engagement_summary(current_donor_id)
+            except APIError as e:
+                eng = None
+                show_api_error(e)
+
+            if eng:
+                e1, e2, e3 = st.columns(3)
+                with e1:
+                    st.metric("Verified actions", eng.get("verified_actions", 0))
+                with e2:
+                    st.metric(
+                        "Sponsor funds unlocked",
+                        f"RM {float(eng.get('sponsor_funds_unlocked_myr', 0) or 0):.2f}",
+                    )
+                with e3:
+                    st.metric(
+                        "Sponsor pool left",
+                        f"RM {float(eng.get('sponsor_pool_remaining_myr', 0) or 0):.2f}",
+                    )
+                blocked = int(eng.get("blocked_actions", 0) or 0)
+                if blocked:
+                    st.caption(
+                        f"🛡️ {blocked} action(s) blocked by anti-abuse filters."
+                    )
+
+            def _submit_engagement(action_type, pet_id=None):
+                try:
+                    res = client.record_engagement(
+                        current_donor_id, action_type, pet_id
+                    )
+                except APIError as e:
+                    show_api_error(e)
+                    return
+                if res.get("status") == "credited":
+                    st.toast(
+                        f"✅ +{res.get('points', 0)} points · "
+                        f"RM {float(res.get('contribution_myr', 0) or 0):.2f} unlocked",
+                        icon="✅",
+                    )
+                    st.rerun()
+                else:
+                    st.warning(
+                        f"⚠️ Not credited — blocked by anti-abuse "
+                        f"(`{res.get('reason')}`)."
+                    )
+
+            col_eng1, col_eng2 = st.columns(2)
+            with col_eng1:
+                with st.expander("📢 Share a pet", expanded=False):
+                    try:
+                        _page = client.list_pets(
+                            limit=25, sort="urgency_score", order="desc"
+                        )
+                        _pets = _page.get("items", [])
+                    except APIError:
+                        _pets = []
+                    if not _pets:
+                        st.caption("No pets available to share right now.")
+                    else:
+                        _opts = {
+                            f"#{p['id']} · {p['name']}": p["id"] for p in _pets
+                        }
+                        _choice = st.selectbox(
+                            "Pick a pet to share",
+                            list(_opts.keys()),
+                            key="eng_share_pet_select",
+                        )
+                        if st.button(
+                            "📢 Share & unlock RM 0.50",
+                            key="eng_share_btn",
+                            use_container_width=True,
+                        ):
+                            _submit_engagement("share_pet", _opts[_choice])
+            with col_eng2:
+                if st.button(
+                    "✅ Complete my profile (+RM 1.00)",
+                    key="eng_profile_btn",
+                    use_container_width=True,
+                ):
+                    _submit_engagement("complete_profile")
+                if st.button(
+                    "🔁 Pledge a recurring donation (+RM 1.50)",
+                    key="eng_recurring_btn",
+                    use_container_width=True,
+                ):
+                    _submit_engagement("recurring_donation")
+
+            st.markdown("---")
             st.markdown("#### Profile details")
 
             detail_data = {

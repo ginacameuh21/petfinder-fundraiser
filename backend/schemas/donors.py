@@ -75,8 +75,9 @@ class DonorResponse(BaseModel):
     total_donated: float = 0
     created_at: str
     donation_count: Optional[int] = None
-    # Gamifikasi (diturunkan dari donasi terhitung):
+    # Gamifikasi (diturunkan dari donasi terhitung + aksi komunitas terverifikasi):
     points: int = 0
+    engagement_points: int = 0
     stars: int = 0
     level_label: Optional[str] = None
     counted_donations: Optional[int] = None
@@ -89,6 +90,7 @@ class DonorLeaderboardEntry(BaseModel):
     donor_id: int
     name: str
     points: int
+    engagement_points: int = 0
     stars: int
     level_label: str
     counted_donations: int

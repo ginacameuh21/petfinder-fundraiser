@@ -219,15 +219,19 @@ def hero(title: str, subtitle: str, pills: Optional[list[str]] = None) -> None:
             f'<span class="pf-pill">{escape(p)}</span>' for p in pills
         ) + "</div>"
     bg = _hero_background_uri()
-    bg_div = (
-        f'<div class="pf-hero-bg" style="background-image:url(\'{bg}\')"></div>'
+    # Gambar latar disuntik lewat blok <style>, BUKAN atribut style inline:
+    # Streamlit menyaring atribut `style` pada st.markdown (HTML sanitizer),
+    # sehingga data URI di atribut inline hilang. Blok <style> tetap bertahan.
+    bg_style = (
+        f'<style>.pf-hero .pf-hero-bg{{background-image:url("{bg}");}}</style>'
         if bg
         else ""
     )
     st.markdown(
-        f'<div class="pf-hero">{bg_div}<div class="pf-hero-content">'
-        f'<h1>{escape(title)}</h1><p>{escape(subtitle)}</p>{pill_html}'
-        f"</div></div>",
+        bg_style
+        + '<div class="pf-hero"><div class="pf-hero-bg"></div>'
+        + f'<div class="pf-hero-content"><h1>{escape(title)}</h1>'
+        + f'<p>{escape(subtitle)}</p>{pill_html}</div></div>',
         unsafe_allow_html=True,
     )
 

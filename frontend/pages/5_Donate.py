@@ -225,7 +225,7 @@ with form_col:
                     # sehingga bendera tak tampil. Ukuran kecil dipaksa lewat CSS
                     # ber-scope `.st-key-pf_currency_list` (lihat components.py),
                     # agar tidak ditimpa aturan stImage global `width:100%`.
-                    st.image(_src, width=22)
+                    st.image(_src, width=30)
             with _chk_col:
                 st.checkbox(
                     _c,

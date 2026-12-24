@@ -164,12 +164,12 @@ div[data-testid="stVerticalBlockBorderWrapper"]:hover {
    stImage global di atas (width:100%) sehingga bendera tetap kecil. */
 [class*="st-key-pf_currency_list"] [data-testid="stImage"] { margin-bottom: 0 !important; }
 [class*="st-key-pf_currency_list"] [data-testid="stImage"] img {
-  width: 22px !important;
-  height: 15px !important;
-  border-radius: 2px !important;
+  width: 30px !important;
+  height: 20px !important;
+  border-radius: 3px !important;
   object-fit: cover !important;
   display: block !important;
-  margin-top: 5px;
+  margin-top: 4px;
 }
 /* Tombol fullscreen pada bendera tidak perlu (gambar dekoratif kecil). */
 [class*="st-key-pf_currency_list"] [data-testid="stImage"] button { display: none !important; }

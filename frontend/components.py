@@ -56,10 +56,11 @@ html, body, [class*="css"] {
 }
 /* Lapisan gambar latar di-blur; diperbesar agar tepi blur tidak bocor. */
 .pf-hero-bg {
-  position: absolute; inset: -30px;
-  background-size: cover; background-position: center;
+  position: absolute; inset: -30px; z-index: 0; overflow: hidden;
+}
+.pf-hero-bg img {
+  display: block; width: 100%; height: 100%; object-fit: cover;
   filter: blur(10px) brightness(0.92) saturate(1.05);
-  z-index: 0;
 }
 /* Lapisan gelap hangat agar teks putih tetap terbaca di atas foto. */
 .pf-hero::before {
@@ -181,8 +182,25 @@ div[data-testid="stVerticalBlockBorderWrapper"]:hover {
 
 
 def inject_css() -> None:
-    """Suntikkan CSS tema kustom ke halaman."""
-    st.markdown(_CUSTOM_CSS, unsafe_allow_html=True)
+    """Suntikkan CSS tema kustom ke halaman.
+
+    Aturan latar hero (bila gambar tersedia) ditempelkan ke dalam blok <style> yang
+    SAMA dengan tema global. Ini penting: blok <style> yang dicampur HTML lain dalam
+    satu panggilan `st.markdown`, maupun atribut `style` inline, disaring oleh
+    sanitizer Streamlit — sedangkan blok <style> murni (seperti tema global ini)
+    tetap diterapkan.
+    """
+    css = _CUSTOM_CSS
+    bg = _hero_background_uri()
+    if bg:
+        css = css.replace(
+            "</style>",
+            ".pf-hero .pf-hero-bg{"
+            'background-image:url("' + bg + '");'
+            "background-size:cover;background-position:center;}"
+            "</style>",
+        )
+    st.markdown(css, unsafe_allow_html=True)
 
 
 @st.cache_data(show_spinner=False)
@@ -218,20 +236,13 @@ def hero(title: str, subtitle: str, pills: Optional[list[str]] = None) -> None:
         pill_html = '<div class="pf-pills">' + "".join(
             f'<span class="pf-pill">{escape(p)}</span>' for p in pills
         ) + "</div>"
-    bg = _hero_background_uri()
-    # Gambar latar disuntik lewat blok <style>, BUKAN atribut style inline:
-    # Streamlit menyaring atribut `style` pada st.markdown (HTML sanitizer),
-    # sehingga data URI di atribut inline hilang. Blok <style> tetap bertahan.
-    bg_style = (
-        f'<style>.pf-hero .pf-hero-bg{{background-image:url("{bg}");}}</style>'
-        if bg
-        else ""
-    )
+    # Gambar latar disuntik lewat aturan CSS di `inject_css()` (blok <style> murni).
+    # Di sini hanya struktur HTML-nya; `.pf-hero-bg` adalah lapisan kosong yang
+    # background-image-nya dipasang dari CSS global tersebut.
     st.markdown(
-        bg_style
-        + '<div class="pf-hero"><div class="pf-hero-bg"></div>'
+        '<div class="pf-hero"><div class="pf-hero-bg"></div>'
         + f'<div class="pf-hero-content"><h1>{escape(title)}</h1>'
-        + f'<p>{escape(subtitle)}</p>{pill_html}</div></div>',
+        + f"<p>{escape(subtitle)}</p>{pill_html}</div></div>",
         unsafe_allow_html=True,
     )
 

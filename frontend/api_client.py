@@ -381,6 +381,10 @@ class PawFundClient:
 def get_client() -> "PawFundClient":
     import streamlit as st
 
-    if "api_client" not in st.session_state:
-        st.session_state.api_client = PawFundClient()
-    return st.session_state.api_client
+    # Recreate bila kelas berubah (mis. modul di-reload setelah deploy) agar
+    # objek tidak memegang identitas kelas lama → mencegah `except APIError` gagal.
+    client = st.session_state.get("api_client")
+    if not isinstance(client, PawFundClient):
+        client = PawFundClient()
+        st.session_state.api_client = client
+    return client

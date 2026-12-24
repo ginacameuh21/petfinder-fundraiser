@@ -57,6 +57,16 @@ with st.expander("🔧 Diagnostics (deploy/debug)", expanded=True):
     st.write("Mode:", "in-process" if is_inprocess() else "HTTP")
     st.write("Base URL:", api_base_url())
     try:
+        app_obj = client._client.app
+        donor_routes = sorted(
+            f"{','.join(sorted(m for m in (getattr(r, 'methods', None) or []) if m != 'HEAD'))} {r.path}"
+            for r in app_obj.routes
+            if r.path.startswith("/api/donors")
+        )
+        st.write("Donor routes di backend live:", donor_routes)
+    except Exception as exc:  # noqa: BLE001
+        st.write("Daftar route tidak tersedia (mode HTTP):", str(exc))
+    try:
         probe = client._client.post(
             "/api/donors/login",
             json={"email": "probe@example.com", "password": "probe123"},

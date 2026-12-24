@@ -165,6 +165,8 @@ with tab_login:
                 )
             else:
                 show_api_error(e)
+        except Exception as e:
+            st.error(f"Unexpected error: {e}")
 
 # -------------------------------------------------------------------------
 # Forgot password
@@ -212,6 +214,8 @@ with tab_forgot:
                     st.error("❌ Email belum terdaftar.")
                 else:
                     show_api_error(e)
+            except Exception as e:
+                st.error(f"Unexpected error: {e}")
 
 # -------------------------------------------------------------------------
 # View profile

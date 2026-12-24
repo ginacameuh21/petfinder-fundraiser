@@ -23,8 +23,9 @@ from components import (
 # Bendera mata uang (ISO 4217 → gambar bendera negara)
 # =========================================================================
 # Peta kode mata uang → kode negara ISO 3166-1 alpha-2, dipakai untuk mengambil
-# gambar bendera PNG dari flagcdn.com. Emoji bendera tidak dipakai karena font
-# bawaan Windows (Chrome/Edge) tidak merender glyph regional-indicator.
+# gambar bendera (file SVG lokal `bendera/<kode>.svg` bila ada, jika tidak jatuh
+# ke PNG flagcdn.com). Emoji bendera tidak dipakai karena font bawaan Windows
+# (Chrome/Edge) tidak merender glyph regional-indicator.
 _CURRENCY_COUNTRY = {
     "AED": "AE", "AFN": "AF", "ALL": "AL", "AMD": "AM", "ANG": "CW",
     "AOA": "AO", "ARS": "AR", "AUD": "AU", "AWG": "AW", "AZN": "AZ",
@@ -62,10 +63,33 @@ _CURRENCY_COUNTRY = {
 }
 
 
-def _flag_url(code: str) -> str | None:
-    """URL gambar bendera (PNG, resolusi kecil) untuk kode mata uang; None bila tak dipetakan."""
+# Folder set bendera SVG lokal (flag-icons, MIT) di root repo. Dipakai bila ada;
+# jika tidak, app otomatis memakai URL PNG flagcdn.com agar tetap jalan.
+_FLAGS_DIR = Path(__file__).resolve().parents[2] / "bendera"
+
+
+def _flag_source(code: str) -> str | None:
+    """Sumber gambar bendera (file SVG lokal / URL flagcdn) untuk kode mata uang; None bila tak dipetakan."""
     country = _CURRENCY_COUNTRY.get(code)
-    return f"https://flagcdn.com/w20/{country.lower()}.png" if country else None
+    if not country:
+        return None
+    cc = country.lower()
+    local = _FLAGS_DIR / f"{cc}.svg"
+    if local.exists():
+        return str(local)
+    return f"https://flagcdn.com/w40/{cc}.png"
+
+
+def _on_currency_check(code: str, all_codes: list[str]) -> None:
+    """Callback checkbox mata uang: jaga hanya satu yang tercentang."""
+    if st.session_state.get(f"cur_chk_{code}"):
+        st.session_state.currency = code
+        for other in all_codes:
+            if other != code:
+                st.session_state[f"cur_chk_{other}"] = False
+    else:
+        # Minimal satu mata uang harus tetap terpilih.
+        st.session_state[f"cur_chk_{code}"] = True
 
 
 st.set_page_config(page_title="Donate · PawFund", page_icon="💝", layout="wide")
@@ -174,9 +198,9 @@ with form_col:
         )
         st.info("BTC donations support RM1–RM100 (larger than wallet's RM1–RM5).")
 
-    # Pilih mata uang asli donasi lewat tabel bergambar (bendera PNG) agar tampil
-    # di semua browser. Donasi dalam mata uang asing dikonversi ke MYR memakai
-    # kurs yang berlaku saat donasi dikirim, lalu disimpan basis RM.
+    # Pilih mata uang asli donasi lewat daftar checkbox bergambar (bendera kecil).
+    # Donasi dalam mata uang asing dikonversi ke MYR memakai kurs saat donasi
+    # dikirim, lalu disimpan basis RM.
     currency_codes = ["MYR"] + sorted(c for c in currencies if c != "MYR")
     _popular = [
         "MYR", "USD", "SGD", "EUR", "GBP", "JPY", "CNY", "AUD",
@@ -185,19 +209,27 @@ with form_col:
     _ordered = [c for c in _popular if c in currency_codes] + [
         c for c in currency_codes if c not in _popular
     ]
-    st.caption("Currency — klik baris untuk memilih (dikonversi ke MYR saat submit).")
-    _event = st.dataframe(
-        {"Flag": [_flag_url(c) for c in _ordered], "Currency": _ordered},
-        column_config={"Flag": st.column_config.ImageColumn("Flag", width="small")},
-        hide_index=True,
-        use_container_width=True,
-        height=240,
-        on_select="rerun",
-        selection_mode="single-row",
-        key="pf_currency_picker",
-    )
-    _selected_rows = _event.selection.rows
-    currency = _ordered[_selected_rows[0]] if _selected_rows else "MYR"
+    if st.session_state.get("currency") not in currencies:
+        st.session_state.currency = "MYR"
+
+    st.caption("Currency — centang satu (dikonversi ke MYR saat submit).")
+    with st.container(height=260):
+        for _c in _ordered:
+            _flag_col, _chk_col = st.columns([1, 6])
+            with _flag_col:
+                _src = _flag_source(_c)
+                if _src:
+                    st.image(_src, width=20)
+            with _chk_col:
+                st.checkbox(
+                    _c,
+                    key=f"cur_chk_{_c}",
+                    value=(st.session_state.currency == _c),
+                    on_change=_on_currency_check,
+                    args=(_c, _ordered),
+                )
+
+    currency = st.session_state.currency
     rate = float(currencies.get(currency) or 1.0)  # MYR per 1 unit `currency`
 
     # Nominal dalam mata uang terpilih, setara rentang RM di atas.

@@ -166,10 +166,20 @@ div[data-testid="stVerticalBlockBorderWrapper"]:hover {
 [class*="st-key-pf_currency_list"] [data-testid="stImage"] img {
   width: 30px !important;
   height: 20px !important;
+  max-width: 30px !important;
+  min-width: 30px !important;
   border-radius: 3px !important;
   object-fit: cover !important;
   display: block !important;
   margin-top: 4px;
+}
+/* Kunci lebar KOLOM bendera (anak pertama setiap baris) agar tidak menyusut di
+   layar lebar. Tanpa ini kolom mengecil → gambar bendera terpotong/hilang. */
+[class*="st-key-pf_currency_list"] [data-testid="stHorizontalBlock"] > [data-testid="stColumn"]:first-child {
+  flex: 0 0 36px !important;
+  width: 36px !important;
+  min-width: 36px !important;
+  max-width: 36px !important;
 }
 /* Tombol fullscreen pada bendera tidak perlu (gambar dekoratif kecil). */
 [class*="st-key-pf_currency_list"] [data-testid="stImage"] button { display: none !important; }

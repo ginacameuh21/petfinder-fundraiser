@@ -19,6 +19,59 @@ from components import (
     simulation_banner,
 )
 
+# =========================================================================
+# Bendera mata uang (ISO 4217 → bendera negara penerbit)
+# =========================================================================
+# Peta kode mata uang → kode negara ISO 3166-1 alpha-2. Bendera dibangun dari
+# dua "regional indicator symbol". Mata uang multi-negara / non-fiat yang tidak
+# ada di peta otomatis memakai ikon generik 💱.
+_CURRENCY_COUNTRY = {
+    "AED": "AE", "AFN": "AF", "ALL": "AL", "AMD": "AM", "ANG": "CW",
+    "AOA": "AO", "ARS": "AR", "AUD": "AU", "AWG": "AW", "AZN": "AZ",
+    "BAM": "BA", "BBD": "BB", "BDT": "BD", "BGN": "BG", "BHD": "BH",
+    "BIF": "BI", "BMD": "BM", "BND": "BN", "BOB": "BO", "BRL": "BR",
+    "BSD": "BS", "BTN": "BT", "BWP": "BW", "BYN": "BY", "BZD": "BZ",
+    "CAD": "CA", "CDF": "CD", "CHF": "CH", "CLP": "CL", "CNY": "CN",
+    "COP": "CO", "CRC": "CR", "CUP": "CU", "CVE": "CV", "CZK": "CZ",
+    "DJF": "DJ", "DKK": "DK", "DOP": "DO", "DZD": "DZ", "EGP": "EG",
+    "ERN": "ER", "ETB": "ET", "EUR": "EU", "FJD": "FJ", "FKP": "FK",
+    "FOK": "FO", "GBP": "GB", "GEL": "GE", "GGP": "GG", "GHS": "GH",
+    "GIP": "GI", "GMD": "GM", "GNF": "GN", "GTQ": "GT", "GYD": "GY",
+    "HKD": "HK", "HNL": "HN", "HRK": "HR", "HTG": "HT", "HUF": "HU",
+    "IDR": "ID", "ILS": "IL", "IMP": "IM", "INR": "IN", "IQD": "IQ",
+    "IRR": "IR", "ISK": "IS", "JEP": "JE", "JMD": "JM", "JOD": "JO",
+    "JPY": "JP", "KES": "KE", "KGS": "KG", "KHR": "KH", "KID": "KI",
+    "KMF": "KM", "KRW": "KR", "KWD": "KW", "KYD": "KY", "KZT": "KZ",
+    "LAK": "LA", "LBP": "LB", "LKR": "LK", "LRD": "LR", "LSL": "LS",
+    "LYD": "LY", "MAD": "MA", "MDL": "MD", "MGA": "MG", "MKD": "MK",
+    "MMK": "MM", "MNT": "MN", "MOP": "MO", "MRU": "MR", "MUR": "MU",
+    "MVR": "MV", "MWK": "MW", "MXN": "MX", "MYR": "MY", "MZN": "MZ",
+    "NAD": "NA", "NGN": "NG", "NIO": "NI", "NOK": "NO", "NPR": "NP",
+    "NZD": "NZ", "OMR": "OM", "PAB": "PA", "PEN": "PE", "PGK": "PG",
+    "PHP": "PH", "PKR": "PK", "PLN": "PL", "PYG": "PY", "QAR": "QA",
+    "RON": "RO", "RSD": "RS", "RUB": "RU", "RWF": "RW", "SAR": "SA",
+    "SBD": "SB", "SCR": "SC", "SDG": "SD", "SEK": "SE", "SGD": "SG",
+    "SHP": "SH", "SLE": "SL", "SLL": "SL", "SOS": "SO", "SRD": "SR",
+    "SSP": "SS", "STN": "ST", "SYP": "SY", "SZL": "SZ", "THB": "TH",
+    "TJS": "TJ", "TMT": "TM", "TND": "TN", "TOP": "TO", "TRY": "TR",
+    "TTD": "TT", "TVD": "TV", "TWD": "TW", "TZS": "TZ", "UAH": "UA",
+    "UGX": "UG", "USD": "US", "UYU": "UY", "UZS": "UZ", "VES": "VE",
+    "VND": "VN", "VUV": "VU", "WST": "WS", "XAF": "CM", "XCD": "AG",
+    "XPF": "PF", "YER": "YE", "ZAR": "ZA", "ZMW": "ZM", "ZWL": "ZW",
+}
+
+
+def _flag_emoji(country_code: str) -> str:
+    """Ubah kode negara 'US' → bendera 🇺🇸 (dua regional indicator symbol)."""
+    return "".join(chr(0x1F1E6 + ord(c) - ord("A")) for c in country_code.upper())
+
+
+def _currency_label(code: str) -> str:
+    """Label dropdown: '<bendera> CODE' (mis. '🇺🇸 USD'); fallback '💱 CODE'."""
+    country = _CURRENCY_COUNTRY.get(code)
+    return f"{_flag_emoji(country)} {code}" if country else f"💱 {code}"
+
+
 st.set_page_config(page_title="Donate · PawFund", page_icon="💝", layout="wide")
 inject_css()
 section_title("💝 Make a Donation")
@@ -132,6 +185,7 @@ with form_col:
         "Currency",
         options=currency_options,
         index=0,
+        format_func=_currency_label,
         help="Donate in your local currency — converted to MYR at the live rate on submit.",
     )
     rate = float(currencies.get(currency) or 1.0)  # MYR per 1 unit `currency`

@@ -207,7 +207,13 @@ with form_col:
             with _flag_col:
                 _src = _flag_url(_c)
                 if _src:
-                    st.image(_src, width=20)
+                    # Render lewat <img> HTML (bukan st.image) dengan ukuran eksplisit
+                    # agar tinggi gambar pasti terbaca oleh browser.
+                    st.markdown(
+                        f'<img src="{_src}" width="24" height="16" '
+                        'style="display:block;margin-top:6px;border-radius:2px;"/>',
+                        unsafe_allow_html=True,
+                    )
             with _chk_col:
                 st.checkbox(
                     _c,

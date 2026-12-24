@@ -41,26 +41,51 @@ html, body, [class*="css"] {
 }
 
 /* ---------------- Hero ---------------- */
-/* Hero = `st.container(key="pf_hero")` (→ kelas `.st-key-pf_hero`). Foto latar
-   dirender sebagai elemen `st.image` ASLI, bukan HTML/CSS di dalam st.markdown:
-   sanitizer Streamlit membuang atribut `style` inline, blok <style> yang dicampur
-   HTML lain, dan setiap `data:` URI (diubah jadi `javascript:void(0)`), sehingga
-   cara satu-satunya yang andal adalah elemen Streamlit asli + CSS biasa. */
+/* Hero = `st.container(key="pf_hero")` → kelas `.st-key-pf_hero` (stVerticalBlock).
+   Foto latar = elemen `st.image` ASLI yang diposisikan absolut MENGISI SELURUH
+   kotak hero (HTML/CSS di dalam st.markdown tidak bisa: sanitizer Streamlit
+   membuang atribut `style` inline dan setiap `data:` URI). Teks hero dibiarkan
+   dalam aliran normal di dalam flex hero sehingga selalu terpusat dan TIDAK
+   terpengaruh posisi gambar. */
 .st-key-pf_hero {
   position: relative;
+  min-height: 300px;
   border-radius: 22px;
   overflow: hidden;
   margin-bottom: 24px;
   box-shadow: 0 18px 40px rgba(255,107,107,0.28);
   /* Fallback bila gambar latar tidak tersedia: gradien hangat. */
   background: linear-gradient(135deg, #FF9A6B 0%, #FF6B6B 48%, #E8A33D 100%);
+  /* stVerticalBlock sudah flex-column → cukup pusatkan + hilangkan jarak antar anak. */
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 0 !important;
+  padding: 0 44px;
 }
-/* Foto latar: tinggi tetap + crop, lalu di-blur. `!important` perlu karena
-   Streamlit menulis `style` inline pada <img> (menang atas CSS biasa). */
+/* Elemen gambar adalah anak PERTAMA hero (st.image dipanggil sebelum st.markdown),
+   dan seluruh rantai pembungkusnya berupa `<div>`. Pakukan element-container
+   milik gambar beserta SELURUH div di dalamnya agar memenuhi kotak hero dengan
+   `position:absolute`. Dengan begitu foto keluar dari aliran flex → teks hero
+   tetap di posisi semula (terpusat) dan foto menutupi SELURUH kotak hero. */
+.st-key-pf_hero > [data-testid="stElementContainer"]:first-child,
+.st-key-pf_hero > [data-testid="stElementContainer"]:first-child div {
+  position: absolute !important;
+  inset: 0 !important;
+  width: 100% !important;
+  height: 100% !important;
+  max-width: none !important;
+  margin: 0 !important;
+  padding: 0 !important;
+}
+/* Foto mengisi pembungkusnya (kini sebesar hero) lalu di-blur. `!important`
+   mengalahkan `style` inline yang ditulis Streamlit pada elemen gambar. */
 .st-key-pf_hero [data-testid="stImage"] img {
+  position: static !important;
   display: block !important;
   width: 100% !important;
-  height: 320px !important;
+  height: 100% !important;
+  max-width: none !important;
   object-fit: cover !important;
   border-radius: 0 !important;
   filter: blur(7px) brightness(0.78) saturate(1.05);
@@ -74,11 +99,13 @@ html, body, [class*="css"] {
   position: absolute; inset: 0; z-index: 1; pointer-events: none;
   background: linear-gradient(120deg, rgba(43,33,24,0.66) 0%, rgba(255,107,107,0.36) 55%, rgba(232,163,61,0.40) 100%);
 }
-/* Teks hero ditempel di atas foto. */
+/* Teks hero: aliran normal di dalam flex hero → tetap di posisi semula,
+   tidak terdorong oleh gambar (gambar sudah keluar dari aliran). Padding
+   vertikal menjaga tinggi hero bila `min-height` tidak diterapkan. */
 .pf-hero-content {
-  position: absolute; inset: 0; z-index: 2;
-  display: flex; flex-direction: column; justify-content: center;
-  padding: 44px 42px; color: #fff;
+  position: relative; z-index: 2;
+  width: 100%; color: #fff;
+  padding: 48px 0;
 }
 .pf-hero-content h1 {
   font-size: 2.7rem; font-weight: 800; margin: 0 0 8px 0;

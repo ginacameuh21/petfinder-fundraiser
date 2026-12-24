@@ -49,7 +49,7 @@ if current_donor:
 # Tabs: Register + Login + Forgot Password + View
 # =========================================================================
 tab_reg, tab_login, tab_forgot, tab_view = st.tabs(
-    ["📝 Register", "🔑 Login", "🔒 Lupa Password", "👤 View Profile"]
+    ["📝 Register", "🔑 Login", "🔒 Forgot Password", "👤 View Profile"]
 )
 
 # -------------------------------------------------------------------------
@@ -57,7 +57,7 @@ tab_reg, tab_login, tab_forgot, tab_view = st.tabs(
 # -------------------------------------------------------------------------
 with tab_reg:
     st.markdown("### Create your donor account")
-    st.caption("Register untuk dapat rekomendasi hewan yang dipersonalisasi dan mulai berdonasi.")
+    st.caption("Register to get personalized pet recommendations and start donating.")
 
     with st.form("donor_register_form", clear_on_submit=False):
         col1, col2 = st.columns(2)
@@ -65,7 +65,7 @@ with tab_reg:
         with col1:
             name = st.text_input("Your name *", placeholder="e.g. Aisyah")
             email = st.text_input("Email *", placeholder="e.g. aisyah@example.com")
-            password = st.text_input("Password * (min. 6 karakter)", type="password")
+            password = st.text_input("Password * (min. 6 characters)", type="password")
             confirm = st.text_input("Confirm password *", type="password")
 
         with col2:
@@ -95,9 +95,9 @@ with tab_reg:
         elif "@" not in email:
             errors.append("Email looks invalid")
         if len(password) < 6:
-            errors.append("Password minimal 6 karakter")
+            errors.append("Password must be at least 6 characters")
         if password != confirm:
-            errors.append("Konfirmasi password tidak cocok")
+            errors.append("Passwords do not match")
 
         if errors:
             for e in errors:
@@ -125,7 +125,7 @@ with tab_reg:
                 if e.code == "EMAIL_ALREADY_EXISTS":
                     st.error(
                         f"❌ Email **{email}** is already registered. "
-                        "Silakan login lewat tab '🔑 Login'."
+                        "Please log in via the '🔑 Login' tab."
                     )
                 else:
                     show_api_error(e)
@@ -136,8 +136,8 @@ with tab_reg:
 # Login
 # -------------------------------------------------------------------------
 with tab_login:
-    st.markdown("### Login ke akun donor")
-    st.caption("Masuk kembali dengan email dan password kamu.")
+    st.markdown("### Log in to your donor account")
+    st.caption("Sign back in with your email and password.")
 
     with st.form("donor_login_form", clear_on_submit=False):
         login_email = st.text_input("Email", placeholder="e.g. aisyah@example.com")
@@ -155,13 +155,13 @@ with tab_login:
             st.rerun()
         except APIError as e:
             if e.code == "DONOR_NOT_FOUND":
-                st.error("❌ Email belum terdaftar. Silakan register dulu.")
+                st.error("❌ Email is not registered yet. Please register first.")
             elif e.code == "INVALID_PASSWORD":
-                st.error("❌ Password salah. Coba lagi atau gunakan '🔒 Lupa Password'.")
+                st.error("❌ Incorrect password. Try again or use '🔒 Forgot Password'.")
             elif e.code == "NO_PASSWORD_SET":
                 st.warning(
-                    "⚠️ Akun ini belum punya password. "
-                    "Gunakan tab '🔒 Lupa Password' untuk membuat password baru."
+                    "⚠️ This account has no password set. "
+                    "Use the '🔒 Forgot Password' tab to create a new one."
                 )
             else:
                 show_api_error(e)
@@ -172,15 +172,15 @@ with tab_login:
 # Forgot password
 # -------------------------------------------------------------------------
 with tab_forgot:
-    st.markdown("### Lupa password?")
+    st.markdown("### Forgot your password?")
     st.caption(
-        "Masukkan email terdaftar dan password baru. (Demo: tanpa verifikasi email.)"
+        "Enter your registered email and a new password. (Demo: no email verification.)"
     )
 
     with st.form("donor_forgot_form", clear_on_submit=False):
-        forgot_email = st.text_input("Email terdaftar", placeholder="e.g. aisyah@example.com")
-        new_password = st.text_input("Password baru (min. 6 karakter)", type="password")
-        new_confirm = st.text_input("Konfirmasi password baru", type="password")
+        forgot_email = st.text_input("Registered email", placeholder="e.g. aisyah@example.com")
+        new_password = st.text_input("New password (min. 6 characters)", type="password")
+        new_confirm = st.text_input("Confirm new password", type="password")
         do_reset = st.form_submit_button(
             "🔒 Reset Password", use_container_width=True, type="primary"
         )
@@ -192,9 +192,9 @@ with tab_forgot:
         elif "@" not in forgot_email:
             errors.append("Email looks invalid")
         if len(new_password) < 6:
-            errors.append("Password minimal 6 karakter")
+            errors.append("Password must be at least 6 characters")
         if new_password != new_confirm:
-            errors.append("Konfirmasi password tidak cocok")
+            errors.append("Passwords do not match")
 
         if errors:
             for e in errors:
@@ -206,12 +206,12 @@ with tab_forgot:
                         forgot_email.strip(), new_password
                     )
                 st.success(
-                    f"✅ Password untuk **{donor['name']}** berhasil direset. "
-                    "Silakan login lewat tab '🔑 Login'."
+                    f"✅ Password for **{donor['name']}** has been reset. "
+                    "Please log in via the '🔑 Login' tab."
                 )
             except APIError as e:
                 if e.code == "DONOR_NOT_FOUND":
-                    st.error("❌ Email belum terdaftar.")
+                    st.error("❌ Email is not registered.")
                 else:
                     show_api_error(e)
             except Exception as e:
@@ -223,8 +223,8 @@ with tab_forgot:
 with tab_view:
     if not current_donor_id:
         st.info(
-            "👈 **Belum login.** Silakan login lewat tab '🔑 Login', "
-            "atau register dulu di tab '📝 Register'."
+            "👈 **Not logged in.** Please log in via the '🔑 Login' tab, "
+            "or register first in the '📝 Register' tab."
         )
     else:
         try:

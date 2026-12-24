@@ -108,7 +108,7 @@ def _backend_fingerprint() -> str:
     return digest.hexdigest()
 
 
-@st.cache_resource(show_spinner="Memuat model ML & database (sekali saja)...")
+@st.cache_resource(show_spinner="Loading ML models & database (one-time)...")
 def _build_inprocess_client(fingerprint: str):
     """Buat TestClient ASGI (mode in-process), di-key oleh sidik jari kode backend.
 

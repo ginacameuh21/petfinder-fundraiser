@@ -21,7 +21,7 @@ class DonationCreate(BaseModel):
         """Nominal harus > 0. Rentang RM (wallet: RM1–RM5) dicek SETELAH konversi
         ke MYR di router, karena `amount` di sini masih dalam mata uang donatur."""
         if v <= 0:
-            raise ValueError("amount harus > 0.")
+            raise ValueError("amount must be > 0.")
         return v
 
 

@@ -57,21 +57,21 @@ def _build_reason(pet: Pet, donor: Donor) -> str:
     parts: list[str] = []
     if bool(donor.preferred_species) and donor.preferred_species != "any":
         if pet.species == donor.preferred_species:
-            parts.append(f"jenis {pet.species} cocok")
+            parts.append(f"{pet.species} species matches")
         else:
-            parts.append(f"beda jenis ({pet.species})")
+            parts.append(f"different species ({pet.species})")
 
     if donor.preferred_cause:
         pet_cause = CAUSE_MAP.get(pet.medical_condition, "general")
         if pet_cause == donor.preferred_cause:
-            parts.append(f"kasus {pet_cause}")
+            parts.append(f"{pet_cause} case")
 
     if pet.urgency_score is not None and pet.urgency_score >= 75:
         parts.append("urgent")
 
     if not parts:
-        return "Direkomendasikan berdasarkan urgensi"
-    return "Cocok: " + " + ".join(parts)
+        return "Recommended based on urgency"
+    return "Match: " + " + ".join(parts)
 
 
 def get_recommendations(

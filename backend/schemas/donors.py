@@ -12,13 +12,13 @@ _EMAIL_RE = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
 
 def _validate_email(v: str) -> str:
     if not _EMAIL_RE.match(v):
-        raise ValueError("Format email tidak valid.")
+        raise ValueError("Invalid email format.")
     return v
 
 
 def _validate_password(v: str) -> str:
     if len(v) < 6:
-        raise ValueError("Password minimal 6 karakter.")
+        raise ValueError("Password must be at least 6 characters.")
     return v
 
 

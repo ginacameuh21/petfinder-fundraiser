@@ -184,7 +184,7 @@ async def validation_exception_handler(request: Request, exc: RequestValidationE
         content={
             "error": {
                 "code": "VALIDATION_ERROR",
-                "message": "Parameter tidak valid.",
+                "message": "Invalid parameters.",
                 "details": jsonable_encoder(exc.errors()),
             }
         },
@@ -199,7 +199,7 @@ async def unhandled_exception_handler(request: Request, exc: Exception):
         content={
             "error": {
                 "code": "INTERNAL_ERROR",
-                "message": "Terjadi kesalahan internal.",
+                "message": "Internal server error.",
                 "details": None,
             }
         },
@@ -214,7 +214,7 @@ async def rate_limit_exceeded_handler(request: Request, exc: RateLimitExceeded):
         content={
             "error": {
                 "code": "RATE_LIMITED",
-                "message": "Terlalu banyak permintaan. Coba lagi nanti.",
+                "message": "Too many requests. Please try again later.",
                 "details": {"retry_after": 60},
             }
         },

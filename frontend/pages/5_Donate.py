@@ -218,7 +218,7 @@ with form_col:
     # state checkbox & `session_state.currency` tidak hilang saat ditutup.
     with st.expander(
         f"Currency — {st.session_state.currency} "
-        "(centang satu; dikonversi ke MYR saat submit)",
+        "(select one; converted to MYR on submit)",
         expanded=False,
     ):
         with st.container(height=260, key="pf_currency_list"):
@@ -277,7 +277,7 @@ with form_col:
 
         note = st.text_area(
             "Personal message (optional)",
-            placeholder="e.g. 'Semoga cepat sembuh!' or 'Wishing you a happy home'",
+            placeholder="e.g. 'Get well soon!' or 'Wishing you a happy home'",
             max_chars=200,
             height=80,
         )

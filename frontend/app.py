@@ -50,6 +50,22 @@ except Exception as e:
     st.error(f"❌ Backend not reachable at API_BASE_URL. Error: {e}")
     st.info("Start the backend first: `uvicorn backend.main:app --port 8000`")
 
+# Diagnostic sementara: pastikan mode & versi backend yang benar-benar jalan.
+with st.expander("🔧 Diagnostics (deploy/debug)", expanded=True):
+    from api_client import api_base_url, is_inprocess  # noqa: E402
+
+    st.write("Mode:", "in-process" if is_inprocess() else "HTTP")
+    st.write("Base URL:", api_base_url())
+    try:
+        probe = client._client.post(
+            "/api/donors/login",
+            json={"email": "probe@example.com", "password": "probe123"},
+        )
+        st.write("POST /api/donors/login →", probe.status_code)
+        st.code(probe.text[:200], language="json")
+    except Exception as exc:  # noqa: BLE001
+        st.write("Probe gagal:", str(exc))
+
 # Donor selector di sidebar
 donor_selector(client)
 

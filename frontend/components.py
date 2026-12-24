@@ -1,7 +1,5 @@
 """Shared Streamlit components untuk frontend PawFund."""
 
-import base64
-import io
 from html import escape
 from pathlib import Path
 from typing import Optional, Union
@@ -43,41 +41,54 @@ html, body, [class*="css"] {
 }
 
 /* ---------------- Hero ---------------- */
-.pf-hero {
+/* Hero = `st.container(key="pf_hero")` (→ kelas `.st-key-pf_hero`). Foto latar
+   dirender sebagai elemen `st.image` ASLI, bukan HTML/CSS di dalam st.markdown:
+   sanitizer Streamlit membuang atribut `style` inline, blok <style> yang dicampur
+   HTML lain, dan setiap `data:` URI (diubah jadi `javascript:void(0)`), sehingga
+   cara satu-satunya yang andal adalah elemen Streamlit asli + CSS biasa. */
+.st-key-pf_hero {
   position: relative;
   border-radius: 22px;
-  padding: 44px 42px;
-  color: #fff;
-  box-shadow: 0 18px 40px rgba(255,107,107,0.28);
   overflow: hidden;
   margin-bottom: 24px;
+  box-shadow: 0 18px 40px rgba(255,107,107,0.28);
   /* Fallback bila gambar latar tidak tersedia: gradien hangat. */
   background: linear-gradient(135deg, #FF9A6B 0%, #FF6B6B 48%, #E8A33D 100%);
 }
-/* Lapisan gambar latar di-blur; diperbesar agar tepi blur tidak bocor. */
-.pf-hero-bg {
-  position: absolute; inset: -30px; z-index: 0; overflow: hidden;
+/* Foto latar: tinggi tetap + crop, lalu di-blur. `!important` perlu karena
+   Streamlit menulis `style` inline pada <img> (menang atas CSS biasa). */
+.st-key-pf_hero [data-testid="stImage"] img {
+  display: block !important;
+  width: 100% !important;
+  height: 320px !important;
+  object-fit: cover !important;
+  border-radius: 0 !important;
+  filter: blur(7px) brightness(0.78) saturate(1.05);
+  transform: scale(1.06);
 }
-.pf-hero-bg img {
-  display: block; width: 100%; height: 100%; object-fit: cover;
-  filter: blur(10px) brightness(0.92) saturate(1.05);
-}
+/* Tombol fullscreen pada foto latar tidak perlu (foto dekoratif). */
+.st-key-pf_hero [data-testid="stImage"] button { display: none !important; }
 /* Lapisan gelap hangat agar teks putih tetap terbaca di atas foto. */
-.pf-hero::before {
+.st-key-pf_hero::before {
   content: "";
-  position: absolute; inset: 0; z-index: 1;
-  background: linear-gradient(120deg, rgba(43,33,24,0.72) 0%, rgba(255,107,107,0.38) 55%, rgba(232,163,61,0.42) 100%);
+  position: absolute; inset: 0; z-index: 1; pointer-events: none;
+  background: linear-gradient(120deg, rgba(43,33,24,0.66) 0%, rgba(255,107,107,0.36) 55%, rgba(232,163,61,0.40) 100%);
 }
-.pf-hero-content { position: relative; z-index: 2; }
-.pf-hero h1 {
+/* Teks hero ditempel di atas foto. */
+.pf-hero-content {
+  position: absolute; inset: 0; z-index: 2;
+  display: flex; flex-direction: column; justify-content: center;
+  padding: 44px 42px; color: #fff;
+}
+.pf-hero-content h1 {
   font-size: 2.7rem; font-weight: 800; margin: 0 0 8px 0;
   color: #fff; letter-spacing: -0.6px; line-height: 1.1;
 }
-.pf-hero p {
+.pf-hero-content p {
   font-size: 1.15rem; margin: 0; opacity: 0.96;
   max-width: 660px; line-height: 1.5;
 }
-.pf-hero .pf-pills { margin-top: 20px; display: flex; gap: 10px; flex-wrap: wrap; }
+.pf-hero-content .pf-pills { margin-top: 20px; display: flex; gap: 10px; flex-wrap: wrap; }
 .pf-pill {
   background: rgba(255,255,255,0.22);
   border: 1px solid rgba(255,255,255,0.38);
@@ -182,69 +193,31 @@ div[data-testid="stVerticalBlockBorderWrapper"]:hover {
 
 
 def inject_css() -> None:
-    """Suntikkan CSS tema kustom ke halaman.
-
-    Aturan latar hero (bila gambar tersedia) ditempelkan ke dalam blok <style> yang
-    SAMA dengan tema global. Ini penting: blok <style> yang dicampur HTML lain dalam
-    satu panggilan `st.markdown`, maupun atribut `style` inline, disaring oleh
-    sanitizer Streamlit — sedangkan blok <style> murni (seperti tema global ini)
-    tetap diterapkan.
-    """
-    css = _CUSTOM_CSS
-    bg = _hero_background_uri()
-    if bg:
-        css = css.replace(
-            "</style>",
-            ".pf-hero .pf-hero-bg{"
-            'background-image:url("' + bg + '");'
-            "background-size:cover;background-position:center;}"
-            "</style>",
-        )
-    st.markdown(css, unsafe_allow_html=True)
-
-
-@st.cache_data(show_spinner=False)
-def _hero_background_uri() -> str:
-    """Data URI gambar latar hero (camp.jpeg).
-
-    Gambar sumber besar → dikecilkan dulu agar payload yang dikirim Streamlit
-    ringan (latar ini toh di-blur oleh CSS). Mengembalikan "" bila file tidak
-    ada, sehingga hero jatuh ke gradien fallback.
-    """
-    path = _UPLOAD_DIR / _HERO_IMAGE_NAME
-    if not path.is_file():
-        return ""
-    try:
-        from PIL import Image
-
-        img = Image.open(path).convert("RGB")
-        target_w = 720
-        if img.width > target_w:
-            ratio = target_w / img.width
-            img = img.resize((target_w, max(1, int(img.height * ratio))))
-        buf = io.BytesIO()
-        img.save(buf, format="JPEG", quality=66, optimize=True)
-    except Exception:  # noqa: BLE001
-        return ""
-    return "data:image/jpeg;base64," + base64.b64encode(buf.getvalue()).decode("ascii")
+    """Suntikkan CSS tema kustom ke halaman (termasuk gaya hero)."""
+    st.markdown(_CUSTOM_CSS, unsafe_allow_html=True)
 
 
 def hero(title: str, subtitle: str, pills: Optional[list[str]] = None) -> None:
-    """Render hero banner: foto latar blur + gradien hangat overlay."""
+    """Render hero banner: foto latar blur + gradien hangat overlay.
+
+    Foto latar berupa elemen `st.image` ASLI (bukan cara HTML/CSS di dalam
+    st.markdown). Diposisikan sebagai latar + di-blur oleh CSS `.st-key-pf_hero`
+    di `_CUSTOM_CSS`; teks hero ditumpuk di atasnya.
+    """
     pill_html = ""
     if pills:
         pill_html = '<div class="pf-pills">' + "".join(
             f'<span class="pf-pill">{escape(p)}</span>' for p in pills
         ) + "</div>"
-    # Gambar latar disuntik lewat aturan CSS di `inject_css()` (blok <style> murni).
-    # Di sini hanya struktur HTML-nya; `.pf-hero-bg` adalah lapisan kosong yang
-    # background-image-nya dipasang dari CSS global tersebut.
-    st.markdown(
-        '<div class="pf-hero"><div class="pf-hero-bg"></div>'
-        + f'<div class="pf-hero-content"><h1>{escape(title)}</h1>'
-        + f"<p>{escape(subtitle)}</p>{pill_html}</div></div>",
-        unsafe_allow_html=True,
-    )
+    bg_path = _UPLOAD_DIR / _HERO_IMAGE_NAME
+    with st.container(key="pf_hero"):
+        if bg_path.is_file():
+            st.image(bg_path.read_bytes(), use_container_width=True)
+        st.markdown(
+            f'<div class="pf-hero-content"><h1>{escape(title)}</h1>'
+            + f"<p>{escape(subtitle)}</p>{pill_html}</div>",
+            unsafe_allow_html=True,
+        )
 
 
 def section_title(text: str) -> None:

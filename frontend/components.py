@@ -183,6 +183,30 @@ div[data-testid="stVerticalBlockBorderWrapper"]:hover {
 }
 /* Tombol fullscreen pada bendera tidak perlu (gambar dekoratif kecil). */
 [class*="st-key-pf_currency_list"] [data-testid="stImage"] button { display: none !important; }
+/* Daftar mata uang tidak butuh "frame" kotak kartu. Aturan kartu global di atas
+   (`div[data-testid="stVerticalBlockBorderWrapper"]`) memberi border/background/
+   padding ke SEMUA wrapper — termasuk container daftar, tiap kolom bendera, dan
+   tiap kolom checkbox. Semua frame itu dihapus di sini (beserta efek hover-nya). */
+[class*="st-key-pf_currency_list"] [data-testid="stVerticalBlockBorderWrapper"],
+[class*="st-key-pf_currency_list"] [data-testid="stVerticalBlockBorderWrapper"]:hover {
+  border: none !important;
+  border-radius: 0 !important;
+  background: transparent !important;
+  box-shadow: none !important;
+  padding: 0 !important;
+  top: 0 !important;
+}
+/* Wrapper container terluar (garis besar + area scroll) berada DI ATAS elemen
+   ber-key, jadi tak terjangkau selector keturunan di atas → sasar lewat :has(). */
+[data-testid="stVerticalBlockBorderWrapper"]:has([class*="st-key-pf_currency_list"]),
+[data-testid="stVerticalBlockBorderWrapper"]:has([class*="st-key-pf_currency_list"]):hover {
+  border: none !important;
+  border-radius: 0 !important;
+  background: transparent !important;
+  box-shadow: none !important;
+  padding: 0 !important;
+  top: 0 !important;
+}
 
 /* ---------------- Card typography ---------------- */
 .pf-card-head {

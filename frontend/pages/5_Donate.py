@@ -213,27 +213,34 @@ with form_col:
     if st.session_state.get("currency") not in currencies:
         st.session_state.currency = "MYR"
 
-    st.caption("Currency — centang satu (dikonversi ke MYR saat submit).")
-    with st.container(height=260, key="pf_currency_list"):
-        for _c in _ordered:
-            _flag_col, _chk_col = st.columns([1, 6])
-            with _flag_col:
-                _src = _flag_url(_c)
-                if _src:
-                    # Pakai st.image (ELEMEN asli Streamlit), bukan HTML di
-                    # st.markdown: sanitizer Streamlit membuang tag/atribut HTML
-                    # sehingga bendera tak tampil. Ukuran kecil dipaksa lewat CSS
-                    # ber-scope `.st-key-pf_currency_list` (lihat components.py),
-                    # agar tidak ditimpa aturan stImage global `width:100%`.
-                    st.image(_src, width=30)
-            with _chk_col:
-                st.checkbox(
-                    _c,
-                    key=f"cur_chk_{_c}",
-                    value=(st.session_state.currency == _c),
-                    on_change=_on_currency_check,
-                    args=(_c, _ordered),
-                )
+    # Daftar mata uang diringkas dalam expander agar tidak selalu tampil
+    # memanjang. Expander tetap MENGEKSEKUSI isinya walau tertutup, sehingga
+    # state checkbox & `session_state.currency` tidak hilang saat ditutup.
+    with st.expander(
+        f"Currency — {st.session_state.currency} "
+        "(centang satu; dikonversi ke MYR saat submit)",
+        expanded=False,
+    ):
+        with st.container(height=260, key="pf_currency_list"):
+            for _c in _ordered:
+                _flag_col, _chk_col = st.columns([1, 6])
+                with _flag_col:
+                    _src = _flag_url(_c)
+                    if _src:
+                        # Pakai st.image (ELEMEN asli Streamlit), bukan HTML di
+                        # st.markdown: sanitizer Streamlit membuang tag/atribut HTML
+                        # sehingga bendera tak tampil. Ukuran kecil dipaksa lewat CSS
+                        # ber-scope `.st-key-pf_currency_list` (lihat components.py),
+                        # agar tidak ditimpa aturan stImage global `width:100%`.
+                        st.image(_src, width=30)
+                with _chk_col:
+                    st.checkbox(
+                        _c,
+                        key=f"cur_chk_{_c}",
+                        value=(st.session_state.currency == _c),
+                        on_change=_on_currency_check,
+                        args=(_c, _ordered),
+                    )
 
     currency = st.session_state.currency
     rate = float(currencies.get(currency) or 1.0)  # MYR per 1 unit `currency`

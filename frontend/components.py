@@ -320,46 +320,29 @@ def render_photo(photo_url: str) -> None:
 def donor_selector(client):
     """Render donor selector di sidebar; return donor_id atau None.
 
-    User mengetik donor_id (dari pembuatan sebelumnya) atau memilih dari daftar
-    bila nanti ditambah endpoint list_donors. Untuk sekarang: numeric input.
+    Donor ditentukan lewat login di halaman Donor Profile (menyimpan
+    `current_donor_id` di session state), bukan lewat input angka manual.
     """
     st.sidebar.markdown("---")
     st.sidebar.subheader("👤 Current Donor")
 
-    current = st.session_state.get("current_donor_id")
-    donor_id = st.sidebar.number_input(
-        "Donor ID (0 = no donor)",
-        min_value=0,
-        value=current or 0,
-        step=1,
-        key="donor_selector_input",
-        help="Enter a donor ID from the Donor Profile page, or create one first.",
-    )
-    if donor_id > 0:
-        if donor_id != current:
-            st.session_state.current_donor_id = donor_id
-            try:
-                donor = client.get_donor(donor_id)
-                st.session_state.current_donor_name = donor["name"]
-            except Exception:
-                st.session_state.current_donor_name = None
-        if st.session_state.get("current_donor_name"):
-            st.sidebar.success(
-                f"Acting as: **{st.session_state.current_donor_name}** (ID: {donor_id})"
-            )
+    donor_id = st.session_state.get("current_donor_id")
+    if donor_id:
+        name = st.session_state.get("current_donor_name")
+        if name:
+            st.sidebar.success(f"Acting as: **{name}** (ID: {donor_id})")
         else:
             st.sidebar.info(f"Donor ID {donor_id} (not yet verified)")
         return donor_id
-    else:
-        st.sidebar.info("No donor selected. Visit **Donor Profile** to register or login.")
-        if st.sidebar.button(
-            "🔑 Login / Register",
-            use_container_width=True,
-            key="sidebar_login_btn",
-        ):
-            st.switch_page("pages/3_Donor_Profile.py")
-        st.session_state.current_donor_id = None
-        return None
+
+    st.sidebar.info("No donor selected. Visit **Donor Profile** to register or login.")
+    if st.sidebar.button(
+        "🔑 Login / Register",
+        use_container_width=True,
+        key="sidebar_login_btn",
+    ):
+        st.switch_page("pages/3_Donor_Profile.py")
+    return None
 
 
 def urgency_color(label: Optional[str]) -> str:

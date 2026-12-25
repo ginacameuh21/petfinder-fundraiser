@@ -369,6 +369,69 @@ class PawFundClient:
             self._handle_error(r)
         return r.json()
 
+    # --- AI Profile/Poster Writer (fitur premium mikro) ---
+    @staticmethod
+    def _writer_form(
+        *,
+        pet_id: Optional[int] = None,
+        name: Optional[str] = None,
+        species: Optional[str] = None,
+        breed: Optional[str] = None,
+        age_months: Optional[int] = None,
+        gender: Optional[str] = None,
+        location: Optional[str] = None,
+        shelter_name: Optional[str] = None,
+        medical_condition: Optional[str] = None,
+        days_in_shelter: Optional[int] = None,
+        story: Optional[str] = None,
+        tone: Optional[str] = None,
+        donor_id: Optional[int] = None,
+    ) -> Dict[str, str]:
+        values: Dict[str, Any] = {
+            "pet_id": pet_id,
+            "donor_id": donor_id,
+            "name": name,
+            "species": species,
+            "breed": breed,
+            "age_months": age_months,
+            "gender": gender,
+            "location": location,
+            "shelter_name": shelter_name,
+            "medical_condition": medical_condition,
+            "days_in_shelter": days_in_shelter,
+            "story": story,
+            "tone": tone,
+        }
+        return {
+            key: str(value)
+            for key, value in values.items()
+            if value is not None and value != ""
+        }
+
+    def writer_preview(self, photo_bytes: Optional[bytes] = None, **fields) -> Dict[str, Any]:
+        """Preview GRATIS (headline + cuplikan) dari hewan katalog atau input bebas."""
+        data = self._writer_form(**fields)
+        files = (
+            {"photo": ("pet.jpg", photo_bytes, "image/jpeg")} if photo_bytes else None
+        )
+        r = self._client.post("/api/writer/preview", data=data, files=files)
+        if r.status_code != 200:
+            self._handle_error(r)
+        return r.json()
+
+    def writer_generate(
+        self, donor_id: int, photo_bytes: Optional[bytes] = None, **fields
+    ) -> Dict[str, Any]:
+        """Unlock PREMIUM (micro-payment simulasi) → copy penuh + poster PNG."""
+        data = self._writer_form(donor_id=donor_id, **fields)
+        files = (
+            {"photo": ("pet.jpg", photo_bytes, "image/jpeg")} if photo_bytes else None
+        )
+        r = self._client.post("/api/writer/generate", data=data, files=files)
+        if r.status_code != 200:
+            self._handle_error(r)
+        return r.json()
+
     # --- Recommendations ---
     def get_recommendations(
         self,

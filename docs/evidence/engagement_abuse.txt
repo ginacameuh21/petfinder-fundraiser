@@ -1,0 +1,29 @@
+=== PawFund community engagement — anti-abuse evidence ===
+Scenario: one donor, one client (same IP) tries a mix of verified + abusive actions.
+Rules: share_pet=RM0.50/5pts, complete_profile=RM1.00/10pts, recurring_donation=RM1.50/15pts.
+Guards: dedupe 24h | donor cap 10/24h | client cap 20/24h | sponsor pool RM500.
+
+[setup] POST /api/donors            -> 201  donor_id=3
+[setup] GET  /api/pets              -> 200  using pet_id=3 (Rocky)
+
+[1] Verified action paths
+  share_pet (first time)                     -> 200 credited +RM0.50 +5pts pool_left=499.5
+  share_pet (repeat within 24h)              -> 200 rejected +RM0.00 +0pts pool_left=None reason=DUPLICATE
+  complete_profile (first time)              -> 200 credited +RM1.00 +10pts pool_left=498.5
+  recurring_donation                         -> 200 credited +RM1.50 +15pts pool_left=497.0
+
+[2] Donor daily cap (10 credited actions / 24h)
+  recurring_donation #1                      -> 200 credited +RM1.50 +15pts pool_left=495.5
+  recurring_donation #2                      -> 200 credited +RM1.50 +15pts pool_left=494.0
+  recurring_donation #3                      -> 200 credited +RM1.50 +15pts pool_left=492.5
+  recurring_donation #4                      -> 200 credited +RM1.50 +15pts pool_left=491.0
+  recurring_donation #5                      -> 200 credited +RM1.50 +15pts pool_left=489.5
+  recurring_donation #6                      -> 200 credited +RM1.50 +15pts pool_left=488.0
+  recurring_donation #7                      -> 200 credited +RM1.50 +15pts pool_left=486.5
+  >= 11th credited attempt                   -> 200 rejected +RM0.00 +0pts pool_left=None reason=DONOR_DAILY_CAP
+
+[3] GET /api/engagement/summary
+    verified_actions=10  blocked_actions=2  sponsor_unlocked=RM13.50  pool_remaining=RM486.50  points=135
+    pet raised_amount after sponsor share = RM0.50 (share_pet only)
+
+=== result: verified actions credited; duplicate + over-cap attempts rejected & audited ===

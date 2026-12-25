@@ -67,6 +67,8 @@ with col1:
             st.switch_page("pages/1_Upload_Pet.py")
         if st.button("Shelter Dashboard", use_container_width=True):
             st.switch_page("pages/6_Dashboard.py")
+        if st.button("✨ AI Poster Writer", use_container_width=True):
+            st.switch_page("pages/7_Pet_Writer.py")
 
 with col2:
     with st.container(border=True):

@@ -1,7 +1,7 @@
 # HANDOFF — PawFund (Micro-Donation Matching Engine)
 
 > Dokumen serah-terima untuk agen/sesi berikutnya. Tujuan: **melanjutkan tanpa mengulang
-> pekerjaan** yang sudah selesai. Terakhir diperbarui: **2026-12-24**.
+> pekerjaan** yang sudah selesai. Terakhir diperbarui: **2026-12-25**.
 
 - **Repo:** `https://github.com/ginacameuh21/petfinder-fundraiser.git` — branch `master`
 - **HEAD saat handoff:** jalankan `git log --oneline -1` untuk hash terkini (working tree **bersih**,
@@ -66,18 +66,67 @@ Rincian commit terakhir (`5a5205e`) — 10 file, +562/−17:
 `frontend/api_client.py` (`record_engagement`/`get_engagement_summary`),
 `frontend/pages/3_Donor_Profile.py` (kartu 🌱 Community Engagement).
 
+### WS2 — AI Profile/Poster Writer (SELESAI, belum di-commit)
+
+Fitur premium mikro (*Premium Feature Award*): pet owner/shelter menulis deskripsi adopsi
+(headline + deskripsi + social post + hashtag) **dan** merender **poster PNG** dari foto asli.
+Monetisasi: **preview gratis** (teaser + hashtag) → **unlock penuh via mikro-pembayaran simulasi RM2**
+(dicatat di ledger `writer_unlocks`, idempoten via UNIQUE `(donor_id, content_key)`).
+Semua inference lokal CPU (biaya ~0) — **tanpa LLM/API berbayar**.
+
+| Lapisan | File | Isi |
+|---------|------|-----|
+| Model | `backend/db/models.py` | `WriterUnlock` (donor_id, pet_id, content_key, tier, amount_myr, status, poster_path, created_at) + UNIQUE `(donor_id, content_key)` |
+| Service | `backend/services/writer.py` | `generate_copy()` (template nada + sinyal ML: urgency/emotional/confidence), `preview_of()`, `render_poster()` (Pillow 1080×1350, pita gradient, font TrueType fallback), `content_key()`, `poster_filename()`; `PRICE_MYR = 2.0` |
+| Skema | `backend/schemas/writer.py` | `WriterSignals`, `WriterPreview`, `WriterResult` |
+| Router | `backend/routers/writer.py` | `GET /api/writer/preview` (30/min, gratis) & `POST /api/writer/generate` (10/min, premium); dukung `pet_id` (katalog) atau input bebas (`name/species/story` + upload foto opsional); poster disimpan di `UPLOAD_DIR` (auto ter-serve statis) |
+| Frontend | `frontend/pages/7_Pet_Writer.py` + `frontend/api_client.py` (`writer_preview`/`writer_generate`) + tombol "✨ AI Poster Writer" di `frontend/app.py` | 2 tab (katalog / pet sendiri), tombol preview gratis + unlock RM2, render poster + tombol download |
+| Registrasi | `backend/main.py` | `app.include_router(writer.router)` |
+| Test | `tests/test_writer.py` | 6 test: preview gratis, validasi nama, generate → unlock+poster, idempoten, donor tak dikenal, preview katalog |
+
+Idempotensi terbukti: pemanggilan ulang `content_key` sama → `already_unlocked=True`,
+`amount_myr=0.0`, `receipt_id` identik (poster di-render ulang bila file hilang).
+
 ### Dokumentasi yang SUDAH ada
 
 `docs/spec.md`, `docs/architecture.md` (sudah **Plan C / in-process**, §11 keputusan deploy),
 `docs/deploy.md`, `docs/cost.md` (klaim biaya $0), `docs/writeup.md` (draft), `docs/tasks.md`,
 `docs/demo_video_script.md` (skrip narasi 3 menit), `README.md` (root),
-`docs/evidence/{benchmark,rate_limit_loop,api_flow}.txt`.
+`docs/evidence/{benchmark,rate_limit_loop,api_flow,engagement_abuse}.txt`.
+
+### WS3 — notebook diperkuat + validasi ML (SELESAI)
+
+`notebooks/pawfund_kaggle.ipynb` (23 sel) sekarang juga:
+- mengevaluasi **held-out test split** untuk head-1 & head-2 (bukan hanya val);
+- punya **§9 Error analysis** baru: contoh false-negative head-1, residual terbesar head-2,
+  misclassification teks, + **tabel ringkasan hasil** (baseline vs model);
+- §10 Limitations ditambah butir jujur (head-1 lemah; teks sebagian melingkar label keyword).
+
+Metrik test (seed 42, dihitung ulang lokal dari `data/processed/features/*.npy`):
+
+| Model (test) | Metrik | Baseline | Model |
+|---|---|---|---|
+| Vision head-1 `[healthy, at_risk]` (525) | macro-F1 | 0.46 | **0.49** |
+| Vision head-2 `visual_appeal` (300) | RMSE | 0.29 | **0.26** |
+| Text urgency `[low,med,high]` (401) | macro-F1 | 0.17 | **0.74** |
+| Text tone `[pos,neg]` (401) | macro-F1 | 0.47 | **0.67** |
+
+### WS4 — writeup dipoles + evidence (SELESAI kecuali video)
+
+- `docs/writeup.md` diperbarui (**1494 kata**, ≤1500): tabel validasi → metrik **test-set** nyata +
+  paragraf kelemahan model; seksi baru **Community engagement / gamifikasi / premium feature**
+  (AI Poster Writer RM2 + idempotensi); butir anti-abuse engagement di seksi safeguards.
+- `docs/evidence/engagement_abuse.txt` baru — log nyata (TestClient, DB bersih): 10 credited,
+  2 rejected (`DUPLICATE`, `DONOR_DAILY_CAP`), pool −RM13.50.
+- ⬜ **Demo video** + Media Gallery masih manual (skrip siap di `docs/demo_video_script.md`).
 
 ### Verifikasi terakhir yang dijalankan
 
 - HEAD `f3638fd`: `.venv\Scripts\python.exe -m pytest -q` → **97 passed, 1 skipped** (155 s).
   1 skip = `tests/test_f7_1.py::test_ip_block_after_threshold` (sengaja, `skipif(True)`).
-- Commit `5a5205e` (sesi ini) — `py_compile` OK untuk semua file yang diubah; TestClient
+- Sesi WS2: `.venv\Scripts\python.exe -m pytest -q` → **108 passed, 1 skipped** (95 s).
+  1 skip = `tests/test_f7_1.py::test_ip_block_after_threshold` (sengaja, `skipif(True)`).
+- Commit `5a5205e` (sesi engagement) — `py_compile` OK untuk semua file yang diubah; TestClient
   membuktikan: `share_pet` credited (+5 / RM0.50), duplikat → `rejected DUPLICATE`,
   `complete_profile` credited (+10), summary `verified_actions=2, blocked_actions=1,
   sponsor_funds=1.50, pool_left=498.50`, donor `points=15, engagement_points=15`.
@@ -92,17 +141,19 @@ Urutan 4 workstream yang **sudah disepakati dengan user**:
 | WS | Tugas | Output | Prioritas |
 |----|-------|--------|-----------|
 | **WS1** | Community Engagement + anti-abuse | ✅ **SELESAI** (`5a5205e`) | — |
-| **WS2** | **AI Profile/Poster Writer** — fitur premium mikro berbayar untuk pet owner (generate deskripsi/poster hewan) | halaman + endpoint + model pemakaian ulang | 🔴 HIGH (Premium Feature Award) |
-| **WS3** | Perkuat notebook & validasi ML | `notebooks/pawfund_kaggle.ipynb` (baseline, metrik, error analysis) | 🔴 HIGH (DS&Modeling 30%) |
-| **WS4** | Polish demo & writeup | `docs/writeup.md` + Media Gallery + demo video | 🔴 REQUIRED |
+| **WS2** | **AI Profile/Poster Writer** — fitur premium mikro berbayar untuk pet owner (generate deskripsi/poster hewan) | ✅ **SELESAI** (belum di-commit) | — |
+| **WS3** | Perkuat notebook & validasi ML | `notebooks/pawfund_kaggle.ipynb` (baseline, metrik, error analysis) | ✅ **SELESAI** (belum di-commit) |
+| **WS4** | Polish demo & writeup | `docs/writeup.md` + Media Gallery + demo video | 🟡 **writeup+evidence SELESAI**; video ⬜ manual |
 | — | (opsional) `docs/validation.md` & `docs/security.md` | `docs/` | 🟡 LOW |
 
 Catatan penting:
-- **`docs/writeup.md` belum menyebut gamifikasi & community engagement** — harus ditambahkan,
-  termasuk anti-abuse (dedupe, cap/donor, cap/klien via hash IP, pool terbatas) untuk
-  **Community Engagement Award**, dan klaim biaya ~0 untuk **Budget Deployment Award**.
-- **Belum ada evidence anti-abuse engagement** (mis. `docs/evidence/engagement_abuse.txt`).
-  Contoh sudah terbukti di log TestClient; tinggal dipindah ke file evidence.
+- **Writeup sekarang sudah mencakup** gamifikasi, community engagement + anti-abuse, dan AI Poster
+  Writer (premium RM2) — 1494 kata. Klaim biaya ~0 tetap ada (**Budget Deployment Award**).
+- **Bukti anti-abuse engagement** sudah nyata di `docs/evidence/engagement_abuse.txt`.
+- **Sisa manual:** rekam **demo video ≤3 menit** + susun **Media Gallery**, lalu isi `VIDEO_ID` di
+  `docs/writeup.md` (bagian Links).
+- **Sisa opsional (LOW):** `docs/validation.md` & `docs/security.md` (metrik validasi sudah ada di
+  notebook + writeup; security ada di `architecture.md` §9 & seksi Safeguards writeup).
 
 ---
 
@@ -124,21 +175,18 @@ Catatan penting:
 
 ## 5. Langkah berikutnya (urutan yang direkomendasikan)
 
-1. **WS2 — AI Profile/Poster Writer**: halaman baru (mis. `frontend/pages/7_Pet_Writer.py`) +
-   endpoint backend, memakai ulang model teks/vision yang sudah ada (biaya ~0). Model monetisasi:
-   mikro-pembayaran (simulasi) untuk generate deskripsi/poster berkualitas.
-2. **WS3 — notebook**: pastikan `notebooks/pawfund_kaggle.ipynb` end-to-end (seed 42, split
-   stratified, macro-F1 / RMSE + baseline, error analysis).
-3. **WS4 — writeup & demo**: perbarui `docs/writeup.md` (tambah gamifikasi + engagement +
-   angka biaya), susun Media Gallery, rekam video sesuai `docs/demo_video_script.md`.
-4. Tambah evidence anti-abuse engagement ke `docs/evidence/`.
-5. **Commit + push** hanya bila user meminta.
+1. **Demo video ≤3 menit + Media Gallery** (satu-satunya artefak submission yang belum ada).
+   Rekam sesuai `docs/demo_video_script.md`, unggah, lalu isi `VIDEO_ID` di `docs/writeup.md` (Links).
+2. (opsional LOW) `docs/validation.md` & `docs/security.md`.
+3. **Commit + push** hanya bila user meminta — WS2/WS3/WS4 saat ini masih *working tree*.
+   File baru: `backend/{routers,schemas,services}/writer.py`, `frontend/pages/7_Pet_Writer.py`,
+   `tests/test_writer.py`, `docs/evidence/engagement_abuse.txt`.
 
 **Perintah verifikasi cepat:**
 
 ```powershell
 cd d:\petfinder-fundraiser\petfinder-fundraiser
-.\.venv\Scripts\python.exe -m pytest -q          # harapan: 97 passed, 1 skipped
+.\.venv\Scripts\python.exe -m pytest -q          # harapan: 108 passed, 1 skipped
 .\.venv\Scripts\python.exe -m streamlit run frontend/app.py   # harapan: "Backend online"
 git log --oneline -3                              # 3 commit terakhir di master
 ```

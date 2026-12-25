@@ -236,3 +236,53 @@ class EngagementEvent(Base):
         Index("idx_engagement_created", "created_at"),
         {"sqlite_autoincrement": True},
     )
+
+
+class WriterUnlock(Base):
+    """Unlock fitur premium "AI Profile/Poster Writer" (micro-payment SIMULASI).
+
+    Satu baris = satu pembelian tier `poster` oleh donatur untuk SATU konten
+    (hewan katalog `pet:<id>` atau komposisi bebas `self:<hash>`). Kolom
+    `content_key` + index unik (donor_id, content_key) menjamin IDEMPOTENSI —
+    donatur yang sama tidak dikenai biaya dua kali untuk konten yang sama.
+    `amount_myr` adalah nominal SIMULASI; tidak ada uang nyata yang berpindah.
+    """
+
+    __tablename__ = "writer_unlocks"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    donor_id: Mapped[int] = mapped_column(
+        ForeignKey("donors.id", ondelete="RESTRICT"), nullable=False
+    )
+    pet_id: Mapped[int | None] = mapped_column(
+        ForeignKey("pets.id", ondelete="RESTRICT"), nullable=True
+    )
+    content_key: Mapped[str] = mapped_column(Text, nullable=False)
+    tier: Mapped[str] = mapped_column(
+        Text, nullable=False, default="poster", server_default="poster"
+    )
+    amount_myr: Mapped[float] = mapped_column(
+        REAL, nullable=False, default=0.0, server_default="0"
+    )
+    status: Mapped[str] = mapped_column(
+        Text, nullable=False, default="paid", server_default="paid"
+    )
+    poster_path: Mapped[str | None] = mapped_column(Text, nullable=True)
+    created_at: Mapped[str] = mapped_column(
+        Text, nullable=False, server_default=_now_default()
+    )
+
+    __table_args__ = (
+        CheckConstraint("amount_myr >= 0", name="ck_writer_unlock_amount"),
+        CheckConstraint(
+            "status IN ('paid','refunded')", name="ck_writer_unlock_status"
+        ),
+        CheckConstraint("tier IN ('poster')", name="ck_writer_unlock_tier"),
+        Index(
+            "idx_writer_unlock_donor_key",
+            "donor_id",
+            "content_key",
+            unique=True,
+        ),
+        {"sqlite_autoincrement": True},
+    )

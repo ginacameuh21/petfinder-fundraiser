@@ -53,16 +53,22 @@ The full pipeline is reproduced end-to-end in the public Kaggle Notebook
 (`notebooks/pawfund_kaggle.ipynb`) using the **two permitted starter datasets** (Adoption
 Prediction and Pawpularity). We use the same **seed 42** and stratified splits as the app:
 
-| Task | Dataset (subset) | Split | Metric | Baseline (majority/mean) |
-|------|------------------|-------|--------|--------------------------|
-| Vision head-1 `[healthy, at_risk]` | Adoption 2,447/525/525 | 70/15/15 stratified | **macro-F1** | ~0.46 (majority "healthy") |
-| Vision head-2 `visual_appeal` | Pawpularity 1,400/300/300 | 70/15/15 per bin | **RMSE / MAE** | predict mean (~0.28 RMSE) |
-| Text urgency `[low, medium, high]` | text_samples 1,600/401 | 80/20 stratified | **macro-F1** | ~0.33 (one class) |
-| Text tone `[positive, negative]` | text_samples 1,600/401 | 80/20 stratified | **macro-F1** | minority-class F1 |
+| Task | Held-out test set | Metric | Baseline | Model |
+|------|-------------------|--------|----------|-------|
+| Vision head-1 `[healthy, at_risk]` | Adoption 525 | **macro-F1** | 0.46 (majority) | **0.49** |
+| Vision head-2 `visual_appeal` | Pawpularity 300 | **RMSE** | 0.29 (predict mean) | **0.26** |
+| Text urgency `[low, medium, high]` | text 401 | **macro-F1** | 0.17 (one class) | **0.74** |
+| Text tone `[positive, negative]` | text 401 | **macro-F1** | 0.47 (majority) | **0.67** |
 
-We report **every model metric next to its baseline**, and the notebook states the metrics are
-**on the training subset**, not an estimate of full-dataset performance. The notebook also
-demonstrates the fusion formulas on a real held-out sample so judges can trace input → score.
+We report **every model metric next to its baseline**, on the **held-out test split** (never used
+for training or early stopping). The notebook also runs an **error analysis** and states the
+metrics are **on the training subset**, not an estimate of full-dataset performance; it ends with
+a fusion demo on a real held-out sample so judges can trace input → score.
+
+**We show the model's weaknesses, not only its wins.** Vision head-1 is only marginally above the
+majority baseline and **under-detects the `at_risk` minority** (per-class F1 ≈ 0.08); the text models
+score high partly because their labels are keyword-derived, so TF-IDF **recovers the same keywords**.
+Both are stated openly — head-1 is a *proof-of-pipeline*, not a medical triage model.
 
 ## Who pays, and how money reaches shelters
 
@@ -93,6 +99,31 @@ means the funds are **logically unlocked** — it is **not** a real bank transfe
 The payment hook that exists is a **`payment_method`** enum (`wallet` | `btc_sim`), both of
 which write to the ledger without moving real money. **No card details are ever collected.**
 
+## Community engagement, gamification & the premium feature
+
+The Community Engagement Award is earned at the *layering*, not the button. Three **verified
+actions** (share a pet, complete a profile, donate again) convert into **sponsor funds** drawn from
+a **capped, simulated RM500 pool** and into **donor points** (10/donation + 5 per RM), **1–5 stars**,
+and a **leaderboard**. Each attempt is filtered by **layered anti-abuse** and audited as `credited`
+or `rejected`:
+
+| Layer | Rule |
+|-------|------|
+| Dedupe | same actor + action + pet within 24 h → `DUPLICATE` |
+| Per-donor cap | 10 credited actions / 24 h → `DONOR_DAILY_CAP` |
+| Per-client cap | 20 credited actions / 24 h per **hashed IP** (`sha256`; raw IP never stored) → `CLIENT_DAILY_CAP` |
+| Finite pool | sponsor pool RM500; exhausted → `SPONSOR_POOL_EXHAUSTED` |
+
+Every `credited` event books its contribution into the pet's `raised_amount` — engagement is
+**funding, not vanity**. Evidence: `docs/evidence/engagement_abuse.txt` (one run: 10 credited,
+2 blocked, pool −RM13.50).
+
+**Premium feature — AI Profile/Poster Writer.** For a simulated **RM2** unlock, an owner generates an
+adoption **headline, description, social post, hashtags**, and a **1080×1350 poster** from the pet's own
+photo — reusing local model signals (`urgency`, `emotional_appeal`) to pick the tone at **$0 inference
+cost**. A free **preview** drives the unlock, and unlocks are **idempotent** (UNIQUE
+`(donor, content_key)` — never charged twice).
+
 ## Cost per 1,000 active users (vs expected funds raised)
 
 PawFund is engineered for **near-zero operating cost**:
@@ -119,6 +150,7 @@ inference. That is the core viability claim: *the model is cheap enough to be fr
 - **Input validation**: MIME whitelist + **magic-byte** checks, 5 MB cap, story length, amount range.
 - **Fraud heuristics**: velocity flagging (>5 donations/hour) and temporary IP blocks.
 - **Idempotency**: `tx_hash` is UNIQUE to prevent double-submits.
+- **Engagement anti-abuse**: dedupe, per-donor cap, per-client cap (hashed IP) and a finite sponsor pool.
 - **PII masking** in structured access logs.
 
 ## Limitations (stated, not hidden)

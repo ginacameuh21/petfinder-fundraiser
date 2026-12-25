@@ -230,6 +230,7 @@ from backend.routers import (  # noqa: E402
     fx,
     pets,
     recommendations,
+    writer,
 )
 
 app.include_router(pets.router)
@@ -239,6 +240,7 @@ app.include_router(donations.router)
 app.include_router(btc.router)  # E-14..E-16 (BTC simulation)
 app.include_router(fx.router)  # kurs mata uang (donasi multi-currency)
 app.include_router(engagement.router)  # community engagement → funding
+app.include_router(writer.router)  # AI Profile/Poster Writer (premium micro-feature)
 
 
 @app.get("/", tags=["health"])
